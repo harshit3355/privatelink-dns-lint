@@ -86,14 +86,16 @@ type simZone struct {
 }
 
 type world struct {
-	public map[string]*simZone   // origin -> zone
-	vnets  map[string][]*simZone // VNet key -> zones linked to it
+	public   map[string]*simZone   // origin -> zone
+	vnets    map[string][]*simZone // VNet key -> zones linked to it
+	fallback map[string][]string   // VNet key -> zones linked with NxDomainRedirect
 }
 
 // build lays out DNS as the configuration writes it, or with every endpoint fixed: its zone
 // group uses exactly its required zones, each linked to the endpoint's VNet.
 func build(m *Model, fixed bool) *world {
-	w := &world{public: map[string]*simZone{}, vnets: map[string][]*simZone{}}
+	w := &world{public: map[string]*simZone{}, vnets: map[string][]*simZone{}, fallback: map[string][]string{}}
+	fb := map[string]bool{}        // zone key + "|" + VNet -> linked with fallback
 	zones := map[string]*simZone{} // zone key -> contents
 	links := map[string][]string{} // zone key -> VNets
 	for k, z := range m.Zones {
@@ -108,6 +110,7 @@ func build(m *Model, fixed bool) *world {
 		}
 		for _, l := range z.Links {
 			links[k] = append(links[k], l.VNet)
+			fb[k+"|"+l.VNet] = l.Fallback
 		}
 	}
 	pub := func(origin, label, rdata string) {
@@ -118,11 +121,11 @@ func build(m *Model, fixed bool) *world {
 	}
 	for i, e := range m.Endpoints {
 		n := needs(m, e)
-		if n.err != nil || !n.provable() {
+		if n.err != nil || !n.provable() || n.dns == "" || n.dnsErr != nil {
 			continue
 		}
-		if _, ok := w.vnets[n.vnet]; !ok && n.vnet != "" {
-			w.vnets[n.vnet] = nil // a VNet with no linked zone still gets its own resolver
+		if _, ok := w.vnets[n.dns]; !ok {
+			w.vnets[n.dns] = nil // a VNet with no linked zone still gets its own resolver
 		}
 		ip := fmt.Sprintf("10.250.%d.%d", i/250, i%250+4)
 		hosts := slices.Concat(n.hosts, n.extra)
@@ -135,12 +138,12 @@ func build(m *Model, fixed bool) *world {
 		if fixed {
 			ids = nil
 			for _, z := range n.Zones {
-				k := "fix:" + n.vnet + ":" + z
-				if zs := m.ZoneSeenBy(n.vnet, z); zs != nil {
+				k := "fix:" + n.dns + ":" + z
+				if zs := m.ZoneSeenBy(n.dns, z); zs != nil {
 					k = zs.Key
 				} else if zones[k] == nil {
 					zones[k] = &simZone{name: z, records: map[string]string{}}
-					links[k] = []string{n.vnet}
+					links[k] = []string{n.dns}
 				}
 				ids = append(ids, k)
 			}
@@ -162,6 +165,9 @@ func build(m *Model, fixed bool) *world {
 			seen := slices.ContainsFunc(w.vnets[v], func(s *simZone) bool { return s.name == zones[k].name })
 			if !seen { // Azure refuses a second link with the same zone name
 				w.vnets[v] = append(w.vnets[v], zones[k])
+				if fb[k+"|"+v] {
+					w.fallback[v] = append(w.fallback[v], zones[k].name)
+				}
 			}
 		}
 	}
@@ -171,13 +177,22 @@ func build(m *Model, fixed bool) *world {
 // freePorts returns n distinct free ports, holding each until all are picked so none repeats.
 func freePorts(n int) ([]int, error) {
 	var ports []int
-	for range n {
+	for tries := 0; len(ports) < n; tries++ {
+		if tries > 20*n {
+			return nil, fmt.Errorf("no free TCP+UDP ports on 127.0.0.1")
+		}
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			return nil, err
 		}
 		defer l.Close()
-		ports = append(ports, l.Addr().(*net.TCPAddr).Port)
+		port := l.Addr().(*net.TCPAddr).Port
+		u, err := net.ListenPacket("udp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err != nil {
+			continue // DNS needs the UDP port too
+		}
+		defer u.Close()
+		ports = append(ports, port)
 	}
 	return ports, nil
 }
@@ -206,16 +221,21 @@ func (w *world) serve() (map[string]string, func(), error) {
 		return nil, nil, err
 	}
 	var cf strings.Builder
-	server := func(port int, zones []*simZone, forward string) error {
+	server := func(port int, zones []*simZone, forward string, fall []string) error {
 		var keys, body []string
-		for _, z := range zones {
+		for i, z := range zones {
 			f, err := writeZone(dir, z)
 			if err != nil {
 				return err
 			}
 			keys = append(keys, fmt.Sprintf("%s:%d", z.name, port))
-			// reload 0: the periodic reload would outlive the server and the temp dir
-			body = append(body, fmt.Sprintf("file %s %s {\n    reload 0\n  }", filepath.ToSlash(f), z.name))
+			// reload 0: the periodic reload would outlive the server and the temp dir. One
+			// fallthrough setting covers the whole block: NxDomainRedirect zones pass NXDOMAIN on.
+			extra := ""
+			if i == 0 && len(fall) > 0 {
+				extra = "\n    fallthrough " + strings.Join(fall, " ")
+			}
+			body = append(body, fmt.Sprintf("file %s %s {\n    reload 0%s\n  }", filepath.ToSlash(f), z.name, extra))
 		}
 		if forward != "" {
 			keys = append(keys, fmt.Sprintf(".:%d", port))
@@ -232,13 +252,13 @@ func (w *world) serve() (map[string]string, func(), error) {
 	for _, o := range slices.Sorted(maps.Keys(w.public)) {
 		public = append(public, w.public[o])
 	}
-	if err := server(ports[0], public, ""); err != nil {
+	if err := server(ports[0], public, "", nil); err != nil {
 		return nil, nil, err
 	}
 	addrs := map[string]string{}
 	for i, v := range slices.Sorted(maps.Keys(w.vnets)) {
 		addrs[v] = fmt.Sprintf("127.0.0.1:%d", ports[i+1])
-		if err := server(ports[i+1], w.vnets[v], fmt.Sprintf("127.0.0.1:%d", ports[0])); err != nil {
+		if err := server(ports[i+1], w.vnets[v], fmt.Sprintf("127.0.0.1:%d", ports[0]), w.fallback[v]); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -296,21 +316,21 @@ func resolve(addr, name string) Resolution {
 // Endpoints the checks can't evaluate, or whose zones live outside the configuration, are skipped.
 func Prove(m *Model) ([]Proof, error) {
 	type job struct {
-		e    *Endpoint
-		vnet string
-		h    host
+		e          *Endpoint
+		from, vnet string // the endpoint's VNet, and the VNet whose resolver answers it
+		h          host
 	}
 	var jobs []job
 	for _, e := range m.Endpoints {
 		n := needs(m, e)
-		if n.err != nil || !n.provable() || n.vnet == "" || len(e.Unresolved) > 0 || slices.ContainsFunc(e.ZoneIDs, func(k string) bool {
+		if n.err != nil || !n.provable() || n.vnet == "" || n.dnsErr != nil || len(e.Unresolved) > 0 || slices.ContainsFunc(e.ZoneIDs, func(k string) bool {
 			z := m.Zones[k]
 			return z == nil || z.External || z.Name == ""
 		}) {
 			continue
 		}
 		for _, h := range slices.Concat(n.hosts, n.extra) {
-			jobs = append(jobs, job{e, n.vnet, h})
+			jobs = append(jobs, job{e, n.vnet, n.dns, h})
 		}
 	}
 	if len(jobs) == 0 {
@@ -329,8 +349,8 @@ func Prove(m *Model) ([]Proof, error) {
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				res := resolve(addrs[j.vnet], j.h.public)
-				vname := j.vnet
-				if v := m.VNets[j.vnet]; v != nil {
+				vname := j.from
+				if v := m.VNets[j.from]; v != nil {
 					vname = v.Name
 				}
 				out[i].Endpoint, out[i].Loc, out[i].Host, out[i].VNet = j.e.Name, j.e.Loc, j.h.public, vname

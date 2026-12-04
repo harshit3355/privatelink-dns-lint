@@ -46,6 +46,9 @@ func TestFixtures(t *testing.T) {
 		{"tf-modules", []string{"not-linked@main.tf:32", "wrong-zone@modules/kv-pe/main.tf:31"},
 			[]string{"private", "public", "nxdomain", "private"}, []string{"private", "private", "private", "private"}},
 		{"bicep-redis", []string{"wrong-zone@modules/private-endpoint.bicep:24"}, []string{"public", "private"}, []string{"private", "private"}},
+		{"hub-spoke", []string{"not-linked@main.tf:80", "duplicate-zone@main.tf:201", "no-zone-group@main.tf:207", "unchecked@main.tf:221"},
+			[]string{"public", "private", "nxdomain", "public"}, []string{"private", "private", "private", "private"}},
+		{"bicep-hub-spoke", []string{"not-linked@main.bicep:25", "no-zone-group@main.bicep:90"}, []string{"public", "public"}, []string{"private", "private"}},
 	}
 	for _, c := range cases {
 		t.Run(c.dir, func(t *testing.T) {
@@ -101,5 +104,29 @@ func TestScan(t *testing.T) {
 				t.Errorf("endpoints\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}
 		})
+	}
+}
+
+func TestResolver(t *testing.T) {
+	m := newModel()
+	vnet := func(key, prefix string, dns ...string) {
+		m.VNets[key] = &VNet{Key: key, Name: key, Prefixes: []string{prefix}, DNSServers: dns}
+	}
+	vnet("hub", "10.0.0.0/16")
+	vnet("spoke", "10.1.0.0/16", "10.0.0.4")
+	vnet("azure", "10.2.0.0/16", "168.63.129.16", "10.0.0.4")
+	vnet("onprem", "10.3.0.0/16", "192.168.1.10")
+	vnet("loop-a", "10.4.0.0/16", "10.5.0.4")
+	vnet("loop-b", "10.5.0.0/16", "10.4.0.4")
+	m.VNets["unknown"] = &VNet{Key: "unknown", Name: "unknown", DNSUnknown: true}
+	for v, want := range map[string]string{"hub": "hub", "spoke": "hub", "azure": "azure", "onprem": "error",
+		"unknown": "error", "loop-a": "loop-a", "not-declared": "not-declared"} {
+		got, err := m.Resolver(v)
+		if err != nil {
+			got = "error"
+		}
+		if got != want {
+			t.Errorf("Resolver(%s) = %s (%v), want %s", v, got, err, want)
+		}
 	}
 }

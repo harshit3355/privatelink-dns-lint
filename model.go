@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/netip"
 	"strings"
 )
 
@@ -54,8 +55,9 @@ type Zone struct {
 }
 
 type Link struct {
-	VNet string
-	Loc  Loc
+	VNet     string
+	Loc      Loc
+	Fallback bool // resolution policy NxDomainRedirect: names missing from the zone resolve publicly
 }
 
 type Record struct {
@@ -67,7 +69,52 @@ type Record struct {
 type VNet struct {
 	Key, Name, RG string
 	Loc           Loc
-	DNSServers    []string
+	Prefixes      []string // address space
+	DNSServers    []string // custom DNS servers; none means Azure-provided DNS
+	DNSUnknown    bool     // custom DNS servers are set, but the configuration doesn't say which
+}
+
+const azureDNS = "168.63.129.16"
+
+// Resolver is the VNet whose Azure-provided DNS answers lookups made from VNet v. When v's first
+// DNS server is an address inside another VNet of the configuration (a DNS Private Resolver
+// inbound endpoint, a forwarder VM, a firewall's DNS proxy), that VNet's zone links decide the
+// answer. An error says the configuration doesn't describe v's DNS server.
+func (m *Model) Resolver(v string) (string, error) {
+	seen := map[string]bool{}
+	for !seen[v] {
+		seen[v] = true
+		vn := m.VNets[v]
+		switch {
+		case vn == nil:
+			return v, nil
+		case vn.DNSUnknown:
+			return "", fmt.Errorf("VNet %s uses custom DNS servers that the configuration doesn't spell out", vn.Name)
+		case len(vn.DNSServers) == 0 || vn.DNSServers[0] == azureDNS:
+			return v, nil
+		}
+		next := m.vnetWithIP(vn.DNSServers[0])
+		if next == "" {
+			return "", fmt.Errorf("VNet %s uses DNS server %s, which isn't in any VNet of the configuration", vn.Name, vn.DNSServers[0])
+		}
+		v = next
+	}
+	return v, nil // forwarders in a loop: stop at the first repeat
+}
+
+func (m *Model) vnetWithIP(s string) string {
+	ip, err := netip.ParseAddr(s)
+	if err != nil {
+		return ""
+	}
+	for _, k := range sortedKeys(m.VNets) {
+		for _, p := range m.VNets[k].Prefixes {
+			if pfx, err := netip.ParsePrefix(p); err == nil && pfx.Contains(ip) {
+				return k
+			}
+		}
+	}
+	return ""
 }
 
 func newModel() *Model {

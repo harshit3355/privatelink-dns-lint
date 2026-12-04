@@ -651,7 +651,8 @@ func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 				Loc: b.loc, External: b.kind == "data"}
 		case b.typ == "azurerm_virtual_network":
 			v := &VNet{Key: b.key(), Name: get(b, "name"), RG: get(b, "resource_group_name"), Loc: b.loc}
-			v.DNSServers, _ = strs(b.vals["dns_servers"])
+			v.Prefixes, _ = strs(b.vals["address_space"])
+			v.setDNS(b.vals["dns_servers"])
 			m.VNets[b.key()] = v
 		}
 	}
@@ -687,10 +688,16 @@ func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 		case b.typ == "azurerm_subnet":
 			m.Subnets[b.key()] = vnetByName(get(b, "virtual_network_name"), get(b, "resource_group_name"))
 		case b.kind != "resource":
+		case b.typ == "azurerm_virtual_network_dns_servers":
+			id, _ := str(b.vals["virtual_network_id"])
+			if v := m.VNets[vnetKey(id)]; v != nil {
+				v.setDNS(b.vals["dns_servers"])
+			}
 		case b.typ == "azurerm_private_dns_zone_virtual_network_link":
 			id, _ := str(b.vals["virtual_network_id"])
+			fallback := strings.EqualFold(get(b, "resolution_policy"), "NxDomainRedirect")
 			for _, z := range zonesNamed(get(b, "private_dns_zone_name"), get(b, "resource_group_name")) {
-				z.Links = append(z.Links, Link{VNet: vnetKey(id), Loc: b.loc})
+				z.Links = append(z.Links, Link{VNet: vnetKey(id), Loc: b.loc, Fallback: fallback})
 			}
 		case b.typ == "azurerm_private_dns_a_record":
 			ips, _ := strs(b.vals["records"])
@@ -809,6 +816,16 @@ func (m *Model) ref(v cty.Value, kind string, unresolved *[]string) string {
 		return m.externalTarget(id)
 	}
 	return m.externalZone(id)
+}
+
+// setDNS records a dns_servers value: absent or empty means Azure-provided DNS.
+func (v *VNet) setDNS(val cty.Value) {
+	if val == cty.NilVal || val.IsKnown() && val.IsNull() {
+		return
+	}
+	var ok bool
+	v.DNSServers, ok = strs(val)
+	v.DNSUnknown = !ok
 }
 
 func vnetKey(id string) string {

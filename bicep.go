@@ -1072,10 +1072,20 @@ func buildARM(res []*armResource) *Model {
 			m.Zones[r.id] = z
 		case r.typ == "microsoft.network/virtualnetworks":
 			v := &VNet{Key: r.id, Name: last(r.name), RG: r.rg, Loc: r.loc}
-			if l, ok := get(r.body, "properties", "dhcpOptions", "dnsServers").([]any); ok {
+			if l, ok := get(r.body, "properties", "addressSpace", "addressPrefixes").([]any); ok {
 				for _, x := range l {
-					v.DNSServers = append(v.DNSServers, s(x))
+					v.Prefixes = append(v.Prefixes, s(x))
 				}
+			}
+			switch l := get(r.body, "properties", "dhcpOptions", "dnsServers").(type) {
+			case nil:
+			case []any:
+				for _, x := range l {
+					ip, ok := x.(string)
+					v.DNSServers, v.DNSUnknown = append(v.DNSServers, ip), v.DNSUnknown || !ok
+				}
+			default:
+				v.DNSUnknown = true
 			}
 			m.VNets[r.id] = v
 			if l, ok := get(r.body, "properties", "subnets").([]any); ok {
@@ -1092,7 +1102,8 @@ func buildARM(res []*armResource) *Model {
 		switch {
 		case z == nil:
 		case r.typ == "microsoft.network/privatednszones/virtualnetworklinks":
-			z.Links = append(z.Links, Link{VNet: vnetKey(key(get(r.body, "properties", "virtualNetwork", "id"))), Loc: r.loc})
+			z.Links = append(z.Links, Link{VNet: vnetKey(key(get(r.body, "properties", "virtualNetwork", "id"))), Loc: r.loc,
+				Fallback: strings.EqualFold(s(get(r.body, "properties", "resolutionPolicy")), "NxDomainRedirect")})
 		case r.typ == "microsoft.network/privatednszones/a":
 			rec := Record{Name: strings.ToLower(last(r.name)), Loc: r.loc}
 			if l, ok := get(r.body, "properties", "aRecords").([]any); ok {

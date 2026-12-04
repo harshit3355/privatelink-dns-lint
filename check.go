@@ -28,10 +28,12 @@ func (f Finding) String() string {
 // recorded inside them.
 type need struct {
 	Need
-	hosts []host
-	extra []host
-	vnet  string
-	err   error
+	hosts  []host
+	extra  []host
+	vnet   string // the endpoint's VNet
+	dns    string // the VNet whose zone links answer lookups from it
+	dnsErr error
+	err    error
 }
 
 // provable is false when a required zone depends on a value only known after deployment.
@@ -49,6 +51,9 @@ func needs(m *Model, e *Endpoint) need {
 	}
 	r, err := Required(t.Type, e.Subresources[0], t.Region, t.Flavor)
 	n := need{Need: r, vnet: m.VNetOf(e), err: err}
+	if n.vnet != "" {
+		n.dns, n.dnsErr = m.Resolver(n.vnet)
+	}
 	for _, z := range r.Zones {
 		n.hosts = append(n.hosts, hostFor(t, z))
 	}
@@ -79,15 +84,25 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 	if v := m.VNets[n.vnet]; v != nil {
 		where = "VNet " + v.Name
 	}
+	if n.dns != "" && n.dns != n.vnet {
+		hub := n.dns
+		if v := m.VNets[n.dns]; v != nil {
+			hub = v.Name
+		}
+		where = fmt.Sprintf("VNet %s (where %s's DNS server is)", hub, where)
+	}
 	var out []Finding
 	if !e.HasZoneGroup {
 		for i, z := range n.Zones {
-			zs := m.ZoneSeenBy(n.vnet, z)
+			zs := m.ZoneSeenBy(n.dns, z)
 			if zs != nil && zs.hasRecord(n.hosts[i].label) {
 				continue // a hand-written A record in a linked zone does the job
 			}
 			result := "it resolves to the public address"
-			if zs != nil {
+			switch {
+			case zs != nil && zs.fallsBack(n.dns):
+				result = "the linked zone has no record for it and falls back to the public address"
+			case zs != nil:
 				result = "the linked zone has no record for it: NXDOMAIN"
 			}
 			out = append(out, f("no-zone-group", "error", e.Loc,
@@ -135,20 +150,30 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 				continue
 			}
 			z := zone.Name
-			other := m.ZoneSeenBy(n.vnet, z)
+			other := m.ZoneSeenBy(n.dns, z)
 			switch {
 			case zone.External:
 				out = append(out, f("unchecked", "note", e.ZoneGroupLoc, z+" is defined outside this configuration, so its VNet links can't be checked", ""))
 			case n.vnet == "":
 				out = append(out, f("unchecked", "note", e.Loc, "can't tell which VNet the endpoint's subnet is in, so links can't be checked", ""))
-			case zone.linked(n.vnet):
+			case n.dnsErr != nil:
+				out = append(out, f("unchecked", "note", e.Loc, n.dnsErr.Error()+", so links can't be checked", ""))
+			case zone.linked(n.dns):
 			case other != nil:
+				result := "NXDOMAIN"
+				if other.fallsBack(n.dns) {
+					result = "it falls back to the public address"
+				}
 				out = append(out, f("duplicate-zone", "error", e.ZoneGroupLoc,
-					fmt.Sprintf("records go to %s (%s), but %s resolves %s through another zone with the same name (%s): NXDOMAIN", z, zone.Loc, where, z, other.Loc),
+					fmt.Sprintf("records go to %s (%s), but %s resolves %s through another zone with the same name (%s): %s", z, zone.Loc, where, z, other.Loc, result),
 					"point the zone group at the zone linked to "+where))
 			default:
+				also := ""
+				if n.dns != n.vnet && zone.linked(n.vnet) {
+					also = "; its link to the endpoint's own VNet isn't used, because that VNet sends lookups to its DNS server"
+				}
 				out = append(out, f("not-linked", "error", zone.Loc,
-					fmt.Sprintf("%s isn't linked to %s, so %s resolves to the public address there", z, where, n.hosts[i].public),
+					fmt.Sprintf("%s isn't linked to %s, so %s resolves to the public address there%s", z, where, n.hosts[i].public, also),
 					fmt.Sprintf("add a virtual network link from %s to %s", z, where)))
 			}
 		}
@@ -168,6 +193,10 @@ func missing(want, have []string) []string {
 
 func (z *Zone) linked(vnet string) bool {
 	return slices.ContainsFunc(z.Links, func(l Link) bool { return l.VNet == vnet })
+}
+
+func (z *Zone) fallsBack(vnet string) bool {
+	return slices.ContainsFunc(z.Links, func(l Link) bool { return l.VNet == vnet && l.Fallback })
 }
 
 func (z *Zone) hasRecord(label string) bool {
