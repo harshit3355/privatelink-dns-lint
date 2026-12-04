@@ -1,0 +1,165 @@
+package main
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Finding is one problem with one private endpoint, at the line to change.
+type Finding struct {
+	Rule     string // no-zone-group, wrong-zone, missing-zone, not-linked, duplicate-zone, unchecked
+	Severity string // error (resolves publicly or not at all), warning, note (can't tell)
+	Loc      Loc
+	Endpoint string
+	Message  string
+	Fix      string
+}
+
+func (f Finding) String() string {
+	s := fmt.Sprintf("%s: %s [%s] %s: %s", f.Loc, f.Severity, f.Rule, f.Endpoint, f.Message)
+	if f.Fix != "" {
+		s += "\n    fix: " + f.Fix
+	}
+	return s
+}
+
+// need is what one endpoint needs: the service row, the zones, and one host per zone.
+type need struct {
+	svc   *Service
+	zones []string
+	hosts []host
+	vnet  string
+	err   error
+}
+
+func needs(m *Model, e *Endpoint) need {
+	t := m.Targets[e.Target]
+	switch {
+	case t == nil || len(e.Subresources) == 0:
+		return need{err: fmt.Errorf("can't tell what the endpoint connects to (%s)", strings.Join(e.Unresolved, ", "))}
+	case len(e.Subresources) > 1:
+		return need{err: fmt.Errorf("more than one subresource (%s)", strings.Join(e.Subresources, ", "))}
+	}
+	svc, zones, err := Required(t.Type, e.Subresources[0], t.Region, t.Flavor)
+	n := need{svc: svc, zones: zones, vnet: m.VNetOf(e), err: err}
+	for _, z := range zones {
+		n.hosts = append(n.hosts, hostFor(t, z))
+	}
+	return n
+}
+
+// Check runs the rules over every endpoint.
+func Check(m *Model) []Finding {
+	var out []Finding
+	for _, e := range m.Endpoints {
+		out = append(out, checkEndpoint(m, e)...)
+	}
+	return out
+}
+
+func checkEndpoint(m *Model, e *Endpoint) []Finding {
+	n := needs(m, e)
+	f := func(rule, sev string, loc Loc, msg, fix string) Finding {
+		return Finding{rule, sev, loc, e.Name, msg, fix}
+	}
+	if n.err != nil {
+		return []Finding{f("unchecked", "note", e.Loc, n.err.Error(), "")}
+	}
+	where := "its VNet"
+	if v := m.VNets[n.vnet]; v != nil {
+		where = "VNet " + v.Name
+	}
+	var out []Finding
+	if !e.HasZoneGroup {
+		for i, z := range n.zones {
+			zs := m.ZoneSeenBy(n.vnet, z)
+			if zs != nil && zs.hasRecord(n.hosts[i].label) {
+				continue // a hand-written A record in a linked zone does the job
+			}
+			result := "it resolves to the public address"
+			if zs != nil {
+				result = "the linked zone has no record for it: NXDOMAIN"
+			}
+			out = append(out, f("no-zone-group", "error", e.Loc,
+				fmt.Sprintf("no private DNS zone group, so nothing registers %s in %s; from %s %s", n.hosts[i].public, z, where, result),
+				fmt.Sprintf("add a private_dns_zone_group with the %s zone, linked to %s", z, where)))
+		}
+		return out
+	}
+	if slices.Contains(e.Unresolved, "private_dns_zone_ids") {
+		return []Finding{f("unchecked", "note", e.ZoneGroupLoc, "can't work out the zone group's zone IDs", "")}
+	}
+	var names []string
+	for _, id := range e.ZoneIDs {
+		z := m.Zones[id]
+		if z == nil || z.Name == "" {
+			return []Finding{f("unchecked", "note", e.ZoneGroupLoc, "can't work out the name of zone "+id, "")}
+		}
+		names = append(names, z.Name)
+	}
+	for _, name := range names {
+		if !slices.Contains(n.zones, name) {
+			out = append(out, f("wrong-zone", "error", e.ZoneGroupLoc,
+				fmt.Sprintf("zone group uses %s, but %s (%s) names live under %s, so nothing is registered there", name, n.svc.Service, e.Subresources[0], strings.Join(n.zones, ", ")),
+				fmt.Sprintf("use %s instead of %s", strings.Join(missing(n.zones, names), ", "), name)))
+		}
+	}
+	wrong := len(out) > 0 // a wrong-zone finding already says which zone to use instead
+	for i, z := range n.zones {
+		if !slices.Contains(names, z) {
+			if wrong {
+				continue
+			}
+			sev := "error"
+			if len(missing(n.zones, names)) < len(n.zones) {
+				sev = "warning" // multi-zone services: only the endpoints the workload uses must resolve
+			}
+			out = append(out, f("missing-zone", sev, e.ZoneGroupLoc,
+				fmt.Sprintf("zone group has no %s zone, so %s resolves to the public address", z, n.hosts[i].public),
+				"add "+z+" to the zone group"))
+			continue
+		}
+		for _, id := range e.ZoneIDs {
+			zone := m.Zones[id]
+			if zone.Name != z {
+				continue
+			}
+			other := m.ZoneSeenBy(n.vnet, z)
+			switch {
+			case zone.External:
+				out = append(out, f("unchecked", "note", e.ZoneGroupLoc, z+" is defined outside this configuration, so its VNet links can't be checked", ""))
+			case n.vnet == "":
+				out = append(out, f("unchecked", "note", e.Loc, "can't tell which VNet the endpoint's subnet is in, so links can't be checked", ""))
+			case zone.linked(n.vnet):
+			case other != nil:
+				out = append(out, f("duplicate-zone", "error", e.ZoneGroupLoc,
+					fmt.Sprintf("records go to %s (%s), but %s resolves %s through another zone with the same name (%s): NXDOMAIN", z, zone.Loc, where, z, other.Loc),
+					"point the zone group at the zone linked to "+where))
+			default:
+				out = append(out, f("not-linked", "error", zone.Loc,
+					fmt.Sprintf("%s isn't linked to %s, so %s resolves to the public address there", z, where, n.hosts[i].public),
+					fmt.Sprintf("add a virtual network link from %s to %s", z, where)))
+			}
+		}
+	}
+	return out
+}
+
+func missing(want, have []string) []string {
+	var out []string
+	for _, w := range want {
+		if !slices.Contains(have, w) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+func (z *Zone) linked(vnet string) bool {
+	return slices.ContainsFunc(z.Links, func(l Link) bool { return l.VNet == vnet })
+}
+
+func (z *Zone) hasRecord(label string) bool {
+	return slices.ContainsFunc(z.Records, func(r Record) bool { return r.Name == label && len(r.IPs) > 0 })
+}

@@ -1,0 +1,1364 @@
+{
+  "sources": [
+    "https://github.com/MicrosoftDocs/azure-docs/blob/b766d7c19d1ddc44f442b02f0816e4b82a1131a6/articles/private-link/private-endpoint-dns.md",
+    "https://github.com/MicrosoftDocs/azure-docs/blob/1a234f57cbd88f0384d82b08367cbde83679ad6c/articles/backup/scripts/geo-code-list.md"
+  ],
+  "services": [
+    {
+      "service": "Azure Machine Learning workspace",
+      "type": "microsoft.machinelearningservices/workspaces",
+      "subresources": [
+        "amlworkspace"
+      ],
+      "zones": [
+        "privatelink.api.azureml.ms",
+        "privatelink.notebooks.azure.net"
+      ],
+      "publicZones": [
+        "api.azureml.ms",
+        "notebooks.azure.net",
+        "instances.ml.azure.ms",
+        "aznbcontent.net",
+        "inference.ml.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Machine Learning registry",
+      "type": "microsoft.machinelearningservices/registries",
+      "subresources": [
+        "amlregistry"
+      ],
+      "zones": [
+        "privatelink.api.azureml.ms"
+      ],
+      "publicZones": [
+        "api.azureml.ms"
+      ]
+    },
+    {
+      "service": "Foundry Tools",
+      "type": "microsoft.cognitiveservices/accounts",
+      "subresources": [
+        "account"
+      ],
+      "zones": [
+        "privatelink.cognitiveservices.azure.com",
+        "privatelink.openai.azure.com",
+        "privatelink.services.ai.azure.com"
+      ],
+      "publicZones": [
+        "cognitiveservices.azure.com",
+        "openai.azure.com",
+        "services.ai.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Bot Service",
+      "type": "microsoft.botservice/botservices",
+      "subresources": [
+        "Bot"
+      ],
+      "zones": [
+        "privatelink.directline.botframework.com"
+      ],
+      "publicZones": [
+        "directline.botframework.com"
+      ]
+    },
+    {
+      "service": "Azure Bot Service",
+      "type": "microsoft.botservice/botservices",
+      "subresources": [
+        "Token"
+      ],
+      "zones": [
+        "privatelink.token.botframework.com"
+      ],
+      "publicZones": [
+        "token.botframework.com"
+      ]
+    },
+    {
+      "service": "Azure Synapse Analytics",
+      "type": "microsoft.synapse/workspaces",
+      "subresources": [
+        "Sql"
+      ],
+      "zones": [
+        "privatelink.sql.azuresynapse.net"
+      ],
+      "publicZones": [
+        "sql.azuresynapse.net"
+      ]
+    },
+    {
+      "service": "Azure Synapse Analytics",
+      "type": "microsoft.synapse/workspaces",
+      "subresources": [
+        "SqlOnDemand"
+      ],
+      "zones": [
+        "privatelink.sql.azuresynapse.net"
+      ],
+      "publicZones": [
+        "sql.azuresynapse.net"
+      ]
+    },
+    {
+      "service": "Azure Synapse Analytics",
+      "type": "microsoft.synapse/workspaces",
+      "subresources": [
+        "Dev"
+      ],
+      "zones": [
+        "privatelink.dev.azuresynapse.net"
+      ],
+      "publicZones": [
+        "dev.azuresynapse.net"
+      ]
+    },
+    {
+      "service": "Azure Synapse Studio",
+      "type": "microsoft.synapse/privatelinkhubs",
+      "subresources": [
+        "Web"
+      ],
+      "zones": [
+        "privatelink.azuresynapse.net"
+      ],
+      "publicZones": [
+        "azuresynapse.net"
+      ]
+    },
+    {
+      "service": "Azure Event Hubs",
+      "type": "microsoft.eventhub/namespaces",
+      "subresources": [
+        "namespace"
+      ],
+      "zones": [
+        "privatelink.servicebus.windows.net",
+        "privatelink.eventhubs.azure.net"
+      ],
+      "publicZones": [
+        "servicebus.windows.net",
+        "eventhubs.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Service Bus",
+      "type": "microsoft.servicebus/namespaces",
+      "subresources": [
+        "namespace"
+      ],
+      "zones": [
+        "privatelink.servicebus.windows.net",
+        "privatelink.servicebus.azure.net"
+      ],
+      "publicZones": [
+        "servicebus.windows.net",
+        "servicebus.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Data Factory",
+      "type": "microsoft.datafactory/factories",
+      "subresources": [
+        "dataFactory"
+      ],
+      "zones": [
+        "privatelink.datafactory.azure.net"
+      ],
+      "publicZones": [
+        "datafactory.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Data Factory",
+      "type": "microsoft.datafactory/factories",
+      "subresources": [
+        "portal"
+      ],
+      "zones": [
+        "privatelink.adf.azure.com"
+      ],
+      "publicZones": [
+        "adf.azure.com"
+      ]
+    },
+    {
+      "service": "Azure HDInsight",
+      "type": "microsoft.hdinsight/clusters",
+      "subresources": [
+        "gateway",
+        "headnode"
+      ],
+      "zones": [
+        "privatelink.azurehdinsight.net"
+      ],
+      "publicZones": [
+        "azurehdinsight.net"
+      ]
+    },
+    {
+      "service": "Azure Data Explorer",
+      "type": "microsoft.kusto/clusters",
+      "subresources": [
+        "cluster"
+      ],
+      "zones": [
+        "privatelink.{regionName}.kusto.windows.net",
+        "privatelink.blob.core.windows.net",
+        "privatelink.queue.core.windows.net",
+        "privatelink.table.core.windows.net"
+      ],
+      "publicZones": [
+        "{regionName}.kusto.windows.net",
+        "blob.core.windows.net",
+        "queue.core.windows.net",
+        "table.core.windows.net"
+      ]
+    },
+    {
+      "service": "Microsoft Power BI",
+      "type": "microsoft.powerbi/privatelinkservicesforpowerbi",
+      "subresources": [
+        "tenant"
+      ],
+      "zones": [
+        "privatelink.analysis.windows.net",
+        "privatelink.pbidedicated.windows.net",
+        "privatelink.prod.powerquery.microsoft.com"
+      ],
+      "publicZones": [
+        "analysis.windows.net",
+        "pbidedicated.windows.net",
+        "prod.powerquery.microsoft.com"
+      ]
+    },
+    {
+      "service": "Azure Databricks",
+      "type": "microsoft.databricks/workspaces",
+      "subresources": [
+        "databricks_ui_api",
+        "browser_authentication"
+      ],
+      "zones": [
+        "privatelink.azuredatabricks.net"
+      ],
+      "publicZones": [
+        "azuredatabricks.net"
+      ]
+    },
+    {
+      "service": "Microsoft Fabric",
+      "type": "microsoft.fabric/privatelinkservicesforfabric",
+      "subresources": [
+        "workspace"
+      ],
+      "zones": [
+        "privatelink.fabric.microsoft.com"
+      ],
+      "publicZones": [
+        "fabric.microsoft.com"
+      ]
+    },
+    {
+      "service": "Azure Batch",
+      "type": "microsoft.batch/batchaccounts",
+      "subresources": [
+        "batchAccount"
+      ],
+      "zones": [
+        "privatelink.batch.azure.com"
+      ],
+      "publicZones": [
+        "{regionName}.batch.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Batch",
+      "type": "microsoft.batch/batchaccounts",
+      "subresources": [
+        "nodeManagement"
+      ],
+      "zones": [
+        "privatelink.batch.azure.com"
+      ],
+      "publicZones": [
+        "{regionName}.service.batch.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Virtual Desktop",
+      "type": "microsoft.desktopvirtualization/workspaces",
+      "subresources": [
+        "global"
+      ],
+      "zones": [
+        "privatelink-global.wvd.microsoft.com"
+      ],
+      "publicZones": [
+        "wvd.microsoft.com"
+      ]
+    },
+    {
+      "service": "Azure Virtual Desktop",
+      "type": "microsoft.desktopvirtualization/workspaces",
+      "subresources": [
+        "feed"
+      ],
+      "zones": [
+        "privatelink.wvd.microsoft.com"
+      ],
+      "publicZones": [
+        "wvd.microsoft.com"
+      ]
+    },
+    {
+      "service": "Azure Virtual Desktop",
+      "type": "microsoft.desktopvirtualization/hostpools",
+      "subresources": [
+        "connection"
+      ],
+      "zones": [
+        "privatelink.wvd.microsoft.com"
+      ],
+      "publicZones": [
+        "wvd.microsoft.com"
+      ]
+    },
+    {
+      "service": "Azure Kubernetes Service - Kubernetes API",
+      "type": "microsoft.containerservice/managedclusters",
+      "subresources": [
+        "management"
+      ],
+      "zones": [
+        "privatelink.{regionName}.azmk8s.io",
+        "{subzone}.privatelink.{regionName}.azmk8s.io"
+      ],
+      "publicZones": [
+        "{regionName}.azmk8s.io"
+      ]
+    },
+    {
+      "service": "Azure Container Apps",
+      "type": "microsoft.app/managedenvironments",
+      "subresources": [
+        "managedEnvironments"
+      ],
+      "zones": [
+        "privatelink.{regionName}.azurecontainerapps.io"
+      ],
+      "publicZones": [
+        "azurecontainerapps.io"
+      ]
+    },
+    {
+      "service": "Azure Container Registry",
+      "type": "microsoft.containerregistry/registries",
+      "subresources": [
+        "registry"
+      ],
+      "zones": [
+        "privatelink.azurecr.io",
+        "{regionName}.data.privatelink.azurecr.io"
+      ],
+      "publicZones": [
+        "azurecr.io",
+        "{regionName}.data.azurecr.io"
+      ]
+    },
+    {
+      "service": "Azure SQL Database",
+      "type": "microsoft.sql/servers",
+      "subresources": [
+        "sqlServer"
+      ],
+      "zones": [
+        "privatelink.database.windows.net"
+      ],
+      "publicZones": [
+        "database.windows.net"
+      ]
+    },
+    {
+      "service": "Azure SQL Managed Instance",
+      "type": "microsoft.sql/managedinstances",
+      "subresources": [
+        "managedInstance"
+      ],
+      "zones": [
+        "privatelink.{dnsPrefix}.database.windows.net"
+      ],
+      "publicZones": [
+        "{dnsPrefix}.database.windows.net"
+      ]
+    },
+    {
+      "service": "Azure Cosmos DB",
+      "type": "microsoft.documentdb/databaseaccounts",
+      "subresources": [
+        "Sql"
+      ],
+      "zones": [
+        "privatelink.documents.azure.com"
+      ],
+      "publicZones": [
+        "documents.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Cosmos DB",
+      "type": "microsoft.documentdb/databaseaccounts",
+      "subresources": [
+        "SqlDedicated"
+      ],
+      "zones": [
+        "privatelink.sqlx.cosmos.azure.com"
+      ],
+      "publicZones": [
+        "sqlx.cosmos.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Cosmos DB",
+      "type": "microsoft.documentdb/databaseaccounts",
+      "subresources": [
+        "MongoDB"
+      ],
+      "zones": [
+        "privatelink.mongo.cosmos.azure.com"
+      ],
+      "publicZones": [
+        "mongo.cosmos.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Cosmos DB",
+      "type": "microsoft.documentdb/databaseaccounts",
+      "subresources": [
+        "Cassandra"
+      ],
+      "zones": [
+        "privatelink.cassandra.cosmos.azure.com"
+      ],
+      "publicZones": [
+        "cassandra.cosmos.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Cosmos DB",
+      "type": "microsoft.documentdb/databaseaccounts",
+      "subresources": [
+        "Gremlin"
+      ],
+      "zones": [
+        "privatelink.gremlin.cosmos.azure.com"
+      ],
+      "publicZones": [
+        "gremlin.cosmos.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Cosmos DB",
+      "type": "microsoft.documentdb/databaseaccounts",
+      "subresources": [
+        "Table"
+      ],
+      "zones": [
+        "privatelink.table.cosmos.azure.com"
+      ],
+      "publicZones": [
+        "table.cosmos.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Cosmos DB",
+      "type": "microsoft.documentdb/databaseaccounts",
+      "subresources": [
+        "Analytical"
+      ],
+      "zones": [
+        "privatelink.analytics.cosmos.azure.com"
+      ],
+      "publicZones": [
+        "analytics.cosmos.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Cosmos DB",
+      "type": "microsoft.dbforpostgresql/servergroupsv2",
+      "subresources": [
+        "coordinator"
+      ],
+      "zones": [
+        "privatelink.postgres.cosmos.azure.com"
+      ],
+      "publicZones": [
+        "postgres.cosmos.azure.com"
+      ]
+    },
+    {
+      "service": "Azure DocumentDB",
+      "type": "microsoft.documentdb/mongoclusters",
+      "subresources": [
+        "MongoCluster"
+      ],
+      "zones": [
+        "privatelink.mongocluster.cosmos.azure.com"
+      ],
+      "publicZones": [
+        "mongocluster.cosmos.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Database for PostgreSQL - Single server",
+      "type": "microsoft.dbforpostgresql/servers",
+      "subresources": [
+        "postgresqlServer"
+      ],
+      "zones": [
+        "privatelink.postgres.database.azure.com"
+      ],
+      "publicZones": [
+        "postgres.database.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Database for PostgreSQL - Flexible server",
+      "type": "microsoft.dbforpostgresql/flexibleservers",
+      "subresources": [
+        "postgresqlServer"
+      ],
+      "zones": [
+        "privatelink.postgres.database.azure.com"
+      ],
+      "publicZones": [
+        "postgres.database.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Database for MySQL - Single Server",
+      "type": "microsoft.dbformysql/servers",
+      "subresources": [
+        "mysqlServer"
+      ],
+      "zones": [
+        "privatelink.mysql.database.azure.com"
+      ],
+      "publicZones": [
+        "mysql.database.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Database for MySQL - Flexible Server",
+      "type": "microsoft.dbformysql/flexibleservers",
+      "subresources": [
+        "mysqlServer"
+      ],
+      "zones": [
+        "privatelink.mysql.database.azure.com"
+      ],
+      "publicZones": [
+        "mysql.database.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Database for MariaDB",
+      "type": "microsoft.dbformariadb/servers",
+      "subresources": [
+        "mariadbServer"
+      ],
+      "zones": [
+        "privatelink.mariadb.database.azure.com"
+      ],
+      "publicZones": [
+        "mariadb.database.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Cache for Redis",
+      "type": "microsoft.cache/redis",
+      "subresources": [
+        "redisCache"
+      ],
+      "zones": [
+        "privatelink.redis.cache.windows.net"
+      ],
+      "publicZones": [
+        "redis.cache.windows.net"
+      ]
+    },
+    {
+      "service": "Azure Cache for Redis Enterprise",
+      "type": "microsoft.cache/redisenterprise",
+      "subresources": [
+        "redisEnterprise"
+      ],
+      "zones": [
+        "privatelink.redisenterprise.cache.azure.net"
+      ],
+      "publicZones": [
+        "{cachename}.{region}.redisenterprise.cache.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Managed Redis",
+      "type": "microsoft.cache/redisenterprise",
+      "subresources": [
+        "redisEnterprise"
+      ],
+      "zones": [
+        "privatelink.redis.azure.net"
+      ],
+      "publicZones": [
+        "{region}.redis.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Arc",
+      "type": "microsoft.hybridcompute/privatelinkscopes",
+      "subresources": [
+        "hybridcompute"
+      ],
+      "zones": [
+        "privatelink.his.arc.azure.com",
+        "privatelink.guestconfiguration.azure.com",
+        "privatelink.dp.kubernetesconfiguration.azure.com"
+      ],
+      "publicZones": [
+        "his.arc.azure.com",
+        "guestconfiguration.azure.com",
+        "dp.kubernetesconfiguration.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Service Bus",
+      "type": "microsoft.servicebus/namespaces",
+      "subresources": [
+        "namespace"
+      ],
+      "zones": [
+        "privatelink.servicebus.windows.net",
+        "privatelink.servicebus.azure.net"
+      ],
+      "publicZones": [
+        "servicebus.windows.net",
+        "servicebus.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Event Grid",
+      "type": "microsoft.eventgrid/topics",
+      "subresources": [
+        "topic"
+      ],
+      "zones": [
+        "privatelink.eventgrid.azure.net"
+      ],
+      "publicZones": [
+        "eventgrid.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Event Grid",
+      "type": "microsoft.eventgrid/domains",
+      "subresources": [
+        "domain"
+      ],
+      "zones": [
+        "privatelink.eventgrid.azure.net"
+      ],
+      "publicZones": [
+        "eventgrid.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Event Grid",
+      "type": "microsoft.eventgrid/namespaces",
+      "subresources": [
+        "topic"
+      ],
+      "zones": [
+        "privatelink.eventgrid.azure.net"
+      ],
+      "publicZones": [
+        "eventgrid.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Event Grid",
+      "type": "microsoft.eventgrid/namespaces",
+      "subresources": [
+        "topicSpace"
+      ],
+      "zones": [
+        "privatelink.ts.eventgrid.azure.net"
+      ],
+      "publicZones": [
+        "eventgrid.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Event Grid",
+      "type": "microsoft.eventgrid/partnernamespaces",
+      "subresources": [
+        "partnernamespace"
+      ],
+      "zones": [
+        "privatelink.eventgrid.azure.net"
+      ],
+      "publicZones": [
+        "eventgrid.azure.net"
+      ]
+    },
+    {
+      "service": "Azure API Management",
+      "type": "microsoft.apimanagement/service",
+      "subresources": [
+        "Gateway"
+      ],
+      "zones": [
+        "privatelink.azure-api.net"
+      ],
+      "publicZones": [
+        "azure-api.net"
+      ]
+    },
+    {
+      "service": "Azure Health Data Services",
+      "type": "microsoft.healthcareapis/workspaces",
+      "subresources": [
+        "healthcareworkspace"
+      ],
+      "zones": [
+        "privatelink.azurehealthcareapis.com",
+        "privatelink.dicom.azurehealthcareapis.com"
+      ],
+      "publicZones": [
+        "workspace.azurehealthcareapis.com",
+        "fhir.azurehealthcareapis.com",
+        "dicom.azurehealthcareapis.com"
+      ]
+    },
+    {
+      "service": "Azure IoT Hub",
+      "type": "microsoft.devices/iothubs",
+      "subresources": [
+        "iotHub"
+      ],
+      "zones": [
+        "privatelink.azure-devices.net",
+        "privatelink.servicebus.windows.net"
+      ],
+      "publicZones": [
+        "azure-devices.net",
+        "servicebus.windows.net"
+      ]
+    },
+    {
+      "service": "Azure IoT Hub Device Provisioning Service",
+      "type": "microsoft.devices/provisioningservices",
+      "subresources": [
+        "iotDps"
+      ],
+      "zones": [
+        "privatelink.azure-devices-provisioning.net"
+      ],
+      "publicZones": [
+        "azure-devices-provisioning.net"
+      ]
+    },
+    {
+      "service": "Device Update for IoT Hubs",
+      "type": "microsoft.deviceupdate/accounts",
+      "subresources": [
+        "DeviceUpdate"
+      ],
+      "zones": [
+        "privatelink.api.adu.microsoft.com"
+      ],
+      "publicZones": [
+        "api.adu.microsoft.com"
+      ]
+    },
+    {
+      "service": "Azure Digital Twins",
+      "type": "microsoft.digitaltwins/digitaltwinsinstances",
+      "subresources": [
+        "API"
+      ],
+      "zones": [
+        "privatelink.digitaltwins.azure.net"
+      ],
+      "publicZones": [
+        "digitaltwins.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Media Services",
+      "type": "microsoft.media/mediaservices",
+      "subresources": [
+        "keydelivery",
+        "liveevent",
+        "streamingendpoint"
+      ],
+      "zones": [
+        "privatelink.media.azure.net"
+      ],
+      "publicZones": [
+        "media.azure.net"
+      ]
+    },
+    {
+      "service": "Azure AI Video Indexer",
+      "type": "microsoft.videoindexer/accounts",
+      "subresources": [
+        "account"
+      ],
+      "zones": [
+        "privatelink.api.videoindexer.ai"
+      ],
+      "publicZones": [
+        "api.videoindexer.ai"
+      ]
+    },
+    {
+      "service": "Azure Automation",
+      "type": "microsoft.automation/automationaccounts",
+      "subresources": [
+        "Webhook",
+        "DSCAndHybridWorker"
+      ],
+      "zones": [
+        "privatelink.azure-automation.net"
+      ],
+      "publicZones": [
+        "{regionCode}.azure-automation.net"
+      ]
+    },
+    {
+      "service": "Azure Backup",
+      "type": "microsoft.recoveryservices/vaults",
+      "subresources": [
+        "AzureBackup"
+      ],
+      "zones": [
+        "privatelink.{regionCode}.backup.windowsazure.com",
+        "privatelink.blob.core.windows.net",
+        "privatelink.queue.core.windows.net"
+      ],
+      "publicZones": [
+        "{regionCode}.backup.windowsazure.com",
+        "blob.core.windows.net",
+        "queue.core.windows.net"
+      ]
+    },
+    {
+      "service": "Azure Backup",
+      "type": "microsoft.recoveryservices/vaults",
+      "subresources": [
+        "AzureBackup_secondary"
+      ],
+      "zones": [
+        "privatelink.{regionCode}.backup.windowsazure.com",
+        "privatelink.blob.core.windows.net",
+        "privatelink.queue.core.windows.net"
+      ],
+      "publicZones": [
+        "{regionCode}.backup.windowsazure.com",
+        "blob.core.windows.net",
+        "queue.core.windows.net"
+      ]
+    },
+    {
+      "service": "Azure Site Recovery",
+      "type": "microsoft.recoveryservices/vaults",
+      "subresources": [
+        "AzureSiteRecovery"
+      ],
+      "zones": [
+        "privatelink.siterecovery.windowsazure.com"
+      ],
+      "publicZones": [
+        "{regionCode}.siterecovery.windowsazure.com"
+      ]
+    },
+    {
+      "service": "Azure Monitor",
+      "type": "microsoft.insights/privatelinkscopes",
+      "subresources": [
+        "azuremonitor"
+      ],
+      "zones": [
+        "privatelink.monitor.azure.com",
+        "privatelink.oms.opinsights.azure.com",
+        "privatelink.ods.opinsights.azure.com",
+        "privatelink.agentsvc.azure-automation.net",
+        "privatelink.blob.core.windows.net"
+      ],
+      "publicZones": [
+        "monitor.azure.com",
+        "oms.opinsights.azure.com",
+        "ods.opinsights.azure.com",
+        "agentsvc.azure-automation.net",
+        "blob.core.windows.net",
+        "services.visualstudio.com",
+        "applicationinsights.azure.com"
+      ]
+    },
+    {
+      "service": "Microsoft Purview",
+      "type": "microsoft.purview/accounts",
+      "subresources": [
+        "account"
+      ],
+      "zones": [
+        "privatelink.purview.azure.com"
+      ],
+      "publicZones": [
+        "purview.azure.com"
+      ]
+    },
+    {
+      "service": "Microsoft Purview",
+      "type": "microsoft.purview/accounts",
+      "subresources": [
+        "portal"
+      ],
+      "zones": [
+        "privatelink.purviewstudio.azure.com"
+      ],
+      "publicZones": [
+        "purviewstudio.azure.com"
+      ]
+    },
+    {
+      "service": "Microsoft Purview",
+      "type": "microsoft.purview/accounts",
+      "subresources": [
+        "platform"
+      ],
+      "zones": [
+        "privatelink.purview-service.microsoft.com"
+      ],
+      "publicZones": [
+        "purview-service.microsoft.com"
+      ]
+    },
+    {
+      "service": "Azure Catalyst",
+      "type": "microsoft.migrate/migrateprojects",
+      "subresources": [
+        "Default"
+      ],
+      "zones": [
+        "privatelink.prod.migration.windowsazure.com"
+      ],
+      "publicZones": [
+        "prod.migration.windowsazure.com"
+      ]
+    },
+    {
+      "service": "Azure Catalyst",
+      "type": "microsoft.migrate/assessmentprojects",
+      "subresources": [
+        "Default"
+      ],
+      "zones": [
+        "privatelink.prod.migration.windowsazure.com"
+      ],
+      "publicZones": [
+        "prod.migration.windowsazure.com"
+      ]
+    },
+    {
+      "service": "Azure Resource Manager",
+      "type": "microsoft.authorization/resourcemanagementprivatelinks",
+      "subresources": [
+        "ResourceManagement"
+      ],
+      "zones": [
+        "privatelink.azure.com"
+      ],
+      "publicZones": [
+        "azure.com"
+      ]
+    },
+    {
+      "service": "Azure Managed Grafana",
+      "type": "microsoft.dashboard/grafana",
+      "subresources": [
+        "grafana"
+      ],
+      "zones": [
+        "privatelink.grafana.azure.com"
+      ],
+      "publicZones": [
+        "grafana.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Managed Prometheus",
+      "type": "microsoft.monitor/accounts",
+      "subresources": [
+        "prometheusMetrics"
+      ],
+      "zones": [
+        "privatelink.{region}.prometheus.monitor.azure.com"
+      ],
+      "publicZones": [
+        "{region}.prometheus.monitor.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Key Vault",
+      "type": "microsoft.keyvault/vaults",
+      "subresources": [
+        "vault"
+      ],
+      "zones": [
+        "privatelink.vaultcore.azure.net"
+      ],
+      "publicZones": [
+        "vault.azure.net",
+        "vaultcore.azure.net"
+      ]
+    },
+    {
+      "service": "Azure App Configuration",
+      "type": "microsoft.appconfiguration/configurationstores",
+      "subresources": [
+        "configurationStores"
+      ],
+      "zones": [
+        "privatelink.azconfig.io"
+      ],
+      "publicZones": [
+        "azconfig.io"
+      ]
+    },
+    {
+      "service": "Azure Attestation",
+      "type": "microsoft.attestation/attestationproviders",
+      "subresources": [
+        "standard"
+      ],
+      "zones": [
+        "privatelink.attest.azure.net"
+      ],
+      "publicZones": [
+        "attest.azure.net"
+      ]
+    },
+    {
+      "service": "Storage account",
+      "type": "microsoft.storage/storageaccounts",
+      "subresources": [
+        "blob",
+        "blob_secondary"
+      ],
+      "zones": [
+        "privatelink.blob.core.windows.net"
+      ],
+      "publicZones": [
+        "blob.core.windows.net"
+      ]
+    },
+    {
+      "service": "Storage account",
+      "type": "microsoft.storage/storageaccounts",
+      "subresources": [
+        "table",
+        "table_secondary"
+      ],
+      "zones": [
+        "privatelink.table.core.windows.net"
+      ],
+      "publicZones": [
+        "table.core.windows.net"
+      ]
+    },
+    {
+      "service": "Storage account",
+      "type": "microsoft.storage/storageaccounts",
+      "subresources": [
+        "queue",
+        "queue_secondary"
+      ],
+      "zones": [
+        "privatelink.queue.core.windows.net"
+      ],
+      "publicZones": [
+        "queue.core.windows.net"
+      ]
+    },
+    {
+      "service": "Storage account",
+      "type": "microsoft.storage/storageaccounts",
+      "subresources": [
+        "file"
+      ],
+      "zones": [
+        "privatelink.file.core.windows.net"
+      ],
+      "publicZones": [
+        "file.core.windows.net"
+      ]
+    },
+    {
+      "service": "Storage account",
+      "type": "microsoft.storage/storageaccounts",
+      "subresources": [
+        "web",
+        "web_secondary"
+      ],
+      "zones": [
+        "privatelink.web.core.windows.net"
+      ],
+      "publicZones": [
+        "web.core.windows.net"
+      ]
+    },
+    {
+      "service": "Azure Data Lake File System Gen2",
+      "type": "microsoft.storage/storageaccounts",
+      "subresources": [
+        "dfs",
+        "dfs_secondary"
+      ],
+      "zones": [
+        "privatelink.dfs.core.windows.net"
+      ],
+      "publicZones": [
+        "dfs.core.windows.net"
+      ]
+    },
+    {
+      "service": "Azure File Sync",
+      "type": "microsoft.storagesync/storagesyncservices",
+      "subresources": [
+        "afs"
+      ],
+      "zones": [
+        "privatelink.afs.azure.net"
+      ],
+      "publicZones": [
+        "afs.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Managed Disks",
+      "type": "microsoft.compute/diskaccesses",
+      "subresources": [
+        "disks"
+      ],
+      "zones": [
+        "privatelink.blob.core.windows.net"
+      ],
+      "publicZones": [
+        "blob.core.windows.net"
+      ]
+    },
+    {
+      "service": "Azure Elastic SAN",
+      "type": "microsoft.elasticsan/elasticsans",
+      "subresources": [
+        "volumegroup"
+      ],
+      "zones": [
+        "privatelink.blob.core.windows.net"
+      ],
+      "publicZones": [
+        "blob.storage.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Files",
+      "type": "microsoft.fileshares/fileshares",
+      "subresources": [
+        "FileShare"
+      ],
+      "zones": [
+        "privatelink.file.core.windows.net"
+      ],
+      "publicZones": [
+        "file.storage.azure.net"
+      ]
+    },
+    {
+      "service": "Azure Search",
+      "type": "microsoft.search/searchservices",
+      "subresources": [
+        "searchService"
+      ],
+      "zones": [
+        "privatelink.search.windows.net"
+      ],
+      "publicZones": [
+        "search.windows.net"
+      ]
+    },
+    {
+      "service": "Azure Relay",
+      "type": "microsoft.relay/namespaces",
+      "subresources": [
+        "namespace"
+      ],
+      "zones": [
+        "privatelink.servicebus.windows.net"
+      ],
+      "publicZones": [
+        "servicebus.windows.net"
+      ]
+    },
+    {
+      "service": "Azure Web Apps / Azure Function Apps",
+      "type": "microsoft.web/sites",
+      "subresources": [
+        "sites"
+      ],
+      "zones": [
+        "privatelink.azurewebsites.net",
+        "scm.privatelink.azurewebsites.net"
+      ],
+      "publicZones": [
+        "azurewebsites.net",
+        "scm.azurewebsites.net"
+      ]
+    },
+    {
+      "service": "SignalR",
+      "type": "microsoft.signalrservice/signalr",
+      "subresources": [
+        "signalr"
+      ],
+      "zones": [
+        "privatelink.service.signalr.net"
+      ],
+      "publicZones": [
+        "service.signalr.net"
+      ]
+    },
+    {
+      "service": "Azure Static Web Apps",
+      "type": "microsoft.web/staticsites",
+      "subresources": [
+        "staticSites"
+      ],
+      "zones": [
+        "privatelink.azurestaticapps.net",
+        "privatelink.{partitionId}.azurestaticapps.net"
+      ],
+      "publicZones": [
+        "azurestaticapps.net",
+        "{partitionId}.azurestaticapps.net"
+      ]
+    },
+    {
+      "service": "Azure Maps",
+      "type": "microsoft.maps/accounts",
+      "subresources": [
+        "account"
+      ],
+      "zones": [
+        "privatelink.account.maps.azure.com"
+      ],
+      "publicZones": [
+        "account.maps.azure.com"
+      ]
+    },
+    {
+      "service": "Azure Web PubSub service",
+      "type": "microsoft.signalrservice/webpubsub",
+      "subresources": [
+        "webpubsub"
+      ],
+      "zones": [
+        "privatelink.webpubsub.azure.com"
+      ],
+      "publicZones": [
+        "webpubsub.azure.com"
+      ]
+    }
+  ],
+  "geoCodes": {
+    "australiacentral": "acl",
+    "australiacentral2": "acl2",
+    "australiaeast": "ae",
+    "australiasoutheast": "ase",
+    "brazilsouth": "brs",
+    "brazilsoutheast": "bse",
+    "canadacentral": "cnc",
+    "canadaeast": "cne",
+    "centralindia": "inc",
+    "centralus": "cus",
+    "centraluseuap": "ccy",
+    "chilecentral": "clc",
+    "chinaeast": "sha",
+    "chinaeast2": "bj2r",
+    "chinaeast3": "sha3",
+    "chinanorth": "bjb",
+    "chinanorth2": "bjb2",
+    "chinanorth3": "bjb3",
+    "eastasia": "ea",
+    "eastus": "eus",
+    "eastus2": "eus2",
+    "eastus2euap": "ecy",
+    "francecentral": "frc",
+    "francesouth": "frs",
+    "germanynorth": "gn",
+    "germanywestcentral": "gwc",
+    "indiasouthcentral": "isc",
+    "indonesiacentral": "idc",
+    "israelcentral": "ilc",
+    "italynorth": "itn",
+    "japaneast": "jpe",
+    "japanwest": "jpw",
+    "jioindiacentral": "jic",
+    "jioindiawest": "jiw",
+    "koreacentral": "krc",
+    "koreasouth": "krs",
+    "malaysiasouth": "mys",
+    "malaysiawest": "myw",
+    "mexicocentral": "mxc",
+    "newzealandnorth": "nzn",
+    "northcentralus": "ncus",
+    "northeastus5": "ne5s",
+    "northeurope": "ne",
+    "norwayeast": "nwe",
+    "norwaywest": "nww",
+    "polandcentral": "plc",
+    "qatarcentral": "qac",
+    "southafricanorth": "san",
+    "southafricawest": "saw",
+    "southcentralus": "scus",
+    "southeastasia": "sea",
+    "southeastus": "use",
+    "southindia": "ins",
+    "spaincentral": "spc",
+    "swedencentral": "sdc",
+    "swedensouth": "sds",
+    "switzerlandnorth": "szn",
+    "switzerlandwest": "szw",
+    "taiwannorth": "twn",
+    "taiwannorthwest": "twnr",
+    "uaecentral": "uac",
+    "uaenorth": "uan",
+    "uksouth": "uks",
+    "ukwest": "ukw",
+    "usdodcentral": "udc",
+    "usdodeast": "ude",
+    "usgovarizona": "uga",
+    "usgovtexas": "ugt",
+    "usgovvirginia": "ugv",
+    "westcentralus": "wcus",
+    "westeurope": "we",
+    "westindia": "inw",
+    "westus": "wus",
+    "westus2": "wus2",
+    "westus3": "wus3"
+  }
+}

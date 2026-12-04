@@ -1,0 +1,317 @@
+package main
+
+import (
+	"fmt"
+	"maps"
+	"net"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/coredns/caddy"
+	"github.com/coredns/coredns/core/dnsserver"
+	_ "github.com/coredns/coredns/plugin/bind"
+	_ "github.com/coredns/coredns/plugin/file"
+	_ "github.com/coredns/coredns/plugin/forward"
+	"github.com/miekg/dns"
+)
+
+// The proof runs real CoreDNS in-process. One server stands in for public DNS: each endpoint's
+// public name CNAMEs into its privatelink name, which has a public A record (203.0.113.0/24).
+// One server per VNet stands in for Azure-provided DNS there: it answers from the private zones
+// linked to that VNet (file plugin) and forwards everything else to "public DNS". The client
+// follows CNAMEs one hop at a time against the VNet's server, as Azure's recursive resolver does,
+// so a privatelink name is answered from a linked zone whenever one exists.
+func init() {
+	dnsserver.Directives = []string{"bind", "file", "forward"}
+	dnsserver.Quiet, caddy.Quiet = true, true
+}
+
+// host is one name an endpoint answers to, under one of its required zones.
+type host struct {
+	public string // name the client looks up, e.g. kv1.vault.azure.net
+	fqdn   string // privatelink name it CNAMEs to, e.g. kv1.privatelink.vaultcore.azure.net
+	label  string // record name in the private zone, e.g. kv1
+	zone   string // the private zone
+}
+
+// hostFor builds the names for a target under one zone. Most services use <name>.<zone>;
+// the exceptions are listed. Names that can't be known before deployment (Backup's vault ID,
+// a Container Apps environment's default domain) use the resource name as a stand-in.
+func hostFor(t *Target, zone string) host {
+	name := strings.ToLower(t.Name)
+	if name == "" {
+		name = "unnamed"
+	}
+	label := name
+	switch zone {
+	case "privatelink.redis.azure.net", "privatelink.redisenterprise.cache.azure.net":
+		label = name + "." + strings.ToLower(strings.ReplaceAll(t.Region, " ", ""))
+	}
+	public := label + "." + strings.TrimPrefix(zone, "privatelink.")
+	if zone == "privatelink.vaultcore.azure.net" {
+		public = label + ".vault.azure.net"
+	}
+	return host{public: public, fqdn: label + "." + zone, label: label, zone: zone}
+}
+
+// Resolution is what a lookup returned: private, public, nxdomain, or an rcode / error.
+type Resolution struct {
+	Kind  string
+	IP    string
+	Chain []string
+}
+
+func (r Resolution) String() string {
+	if r.IP != "" {
+		return fmt.Sprintf("%s %s", strings.ToUpper(r.Kind), r.IP)
+	}
+	return strings.ToUpper(r.Kind)
+}
+
+// Proof is one name looked up from one VNet, as written and with the tool's fix applied.
+type Proof struct {
+	Endpoint      string
+	Loc           Loc
+	Host, VNet    string
+	Before, After Resolution
+}
+
+type simZone struct {
+	name    string
+	records map[string]string // label -> rdata ("A 10.0.0.4")
+}
+
+type world struct {
+	public map[string]*simZone   // origin -> zone
+	vnets  map[string][]*simZone // VNet key -> zones linked to it
+}
+
+// build lays out DNS as the configuration writes it, or with every endpoint fixed: its zone
+// group uses exactly its required zones, each linked to the endpoint's VNet.
+func build(m *Model, fixed bool) *world {
+	w := &world{public: map[string]*simZone{}, vnets: map[string][]*simZone{}}
+	zones := map[string]*simZone{} // zone key -> contents
+	links := map[string][]string{} // zone key -> VNets
+	for k, z := range m.Zones {
+		if z.Name == "" {
+			continue // unresolved name: the endpoints using it aren't proved
+		}
+		zones[k] = &simZone{name: z.Name, records: map[string]string{}}
+		for _, r := range z.Records {
+			if len(r.IPs) > 0 {
+				zones[k].records[r.Name] = "A " + r.IPs[0]
+			}
+		}
+		for _, l := range z.Links {
+			links[k] = append(links[k], l.VNet)
+		}
+	}
+	pub := func(origin, label, rdata string) {
+		if w.public[origin] == nil {
+			w.public[origin] = &simZone{name: origin, records: map[string]string{}}
+		}
+		w.public[origin].records[label] = rdata
+	}
+	for i, e := range m.Endpoints {
+		n := needs(m, e)
+		if n.err != nil {
+			continue
+		}
+		if _, ok := w.vnets[n.vnet]; !ok && n.vnet != "" {
+			w.vnets[n.vnet] = nil // a VNet with no linked zone still gets its own resolver
+		}
+		ip := fmt.Sprintf("10.250.%d.%d", i/250, i%250+4)
+		for j, h := range n.hosts {
+			origin := strings.TrimPrefix(h.public, h.label+".")
+			pub(origin, h.label, "CNAME "+h.fqdn+".")
+			pub(h.zone, h.label, fmt.Sprintf("A 203.0.113.%d", (i*7+j)%250+1))
+		}
+		ids := e.ZoneIDs
+		if fixed {
+			ids = nil
+			for _, z := range n.zones {
+				k := "fix:" + n.vnet + ":" + z
+				if zs := m.ZoneSeenBy(n.vnet, z); zs != nil {
+					k = zs.Key
+				} else if zones[k] == nil {
+					zones[k] = &simZone{name: z, records: map[string]string{}}
+					links[k] = []string{n.vnet}
+				}
+				ids = append(ids, k)
+			}
+		}
+		for _, k := range ids {
+			z := zones[k]
+			if z == nil {
+				continue
+			}
+			for _, h := range n.hosts {
+				if strings.HasSuffix(h.fqdn, "."+z.name) {
+					z.records[strings.TrimSuffix(h.fqdn, "."+z.name)] = "A " + ip
+				}
+			}
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(zones)) {
+		for _, v := range links[k] {
+			seen := slices.ContainsFunc(w.vnets[v], func(s *simZone) bool { return s.name == zones[k].name })
+			if !seen { // Azure refuses a second link with the same zone name
+				w.vnets[v] = append(w.vnets[v], zones[k])
+			}
+		}
+	}
+	return w
+}
+
+func freePort() int {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		panic(err)
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+func writeZone(dir string, z *simZone) (string, error) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "$ORIGIN %s.\n$TTL 30\n@ IN SOA ns.sim.invalid. hostmaster.sim.invalid. 1 3600 600 86400 30\n@ IN NS ns.sim.invalid.\n", z.name)
+	for _, l := range slices.Sorted(maps.Keys(z.records)) {
+		fmt.Fprintf(&b, "%s IN %s\n", l, z.records[l])
+	}
+	f, err := os.CreateTemp(dir, "*.db")
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	_, err = f.WriteString(b.String())
+	return f.Name(), err
+}
+
+// serve starts CoreDNS for w and returns each VNet's resolver address and a stop function.
+func (w *world) serve() (map[string]string, func(), error) {
+	dir, err := os.MkdirTemp("", "pdl-sim-")
+	if err != nil {
+		return nil, nil, err
+	}
+	var cf strings.Builder
+	block := func(zone string, port int, body string) {
+		fmt.Fprintf(&cf, "%s:%d {\n  bind 127.0.0.1\n  %s\n}\n", zone, port, body)
+	}
+	pubPort := freePort()
+	for _, o := range slices.Sorted(maps.Keys(w.public)) {
+		f, err := writeZone(dir, w.public[o])
+		if err != nil {
+			return nil, nil, err
+		}
+		block(o, pubPort, "file "+filepath.ToSlash(f))
+	}
+	addrs := map[string]string{}
+	for _, v := range slices.Sorted(maps.Keys(w.vnets)) {
+		port := freePort()
+		addrs[v] = fmt.Sprintf("127.0.0.1:%d", port)
+		block(".", port, fmt.Sprintf("forward . 127.0.0.1:%d", pubPort))
+		for _, z := range w.vnets[v] {
+			f, err := writeZone(dir, z)
+			if err != nil {
+				return nil, nil, err
+			}
+			block(z.name, port, "file "+filepath.ToSlash(f))
+		}
+	}
+	inst, err := caddy.Start(caddy.CaddyfileInput{Contents: []byte(cf.String()), Filepath: "Corefile", ServerTypeName: "dns"})
+	if err != nil {
+		os.RemoveAll(dir)
+		return nil, nil, fmt.Errorf("coredns: %w\n%s", err, cf.String())
+	}
+	return addrs, func() { inst.Stop(); os.RemoveAll(dir) }, nil
+}
+
+// resolve looks name up at a VNet's resolver, following CNAMEs one hop at a time.
+func resolve(addr, name string) Resolution {
+	var r Resolution
+	c := &dns.Client{Timeout: 3 * time.Second}
+	for range 8 {
+		q := new(dns.Msg)
+		q.SetQuestion(dns.Fqdn(name), dns.TypeA)
+		in, _, err := c.Exchange(q, addr)
+		if err != nil {
+			return Resolution{Kind: "error", IP: err.Error(), Chain: r.Chain}
+		}
+		if in.Rcode == dns.RcodeNameError {
+			r.Kind = "nxdomain"
+			return r
+		}
+		next := ""
+		for _, rr := range in.Answer {
+			if !strings.EqualFold(rr.Header().Name, dns.Fqdn(name)) {
+				continue
+			}
+			switch v := rr.(type) {
+			case *dns.A:
+				r.IP, r.Kind = v.A.String(), "public"
+				if v.A.IsPrivate() {
+					r.Kind = "private"
+				}
+				return r
+			case *dns.CNAME:
+				next = v.Target
+			}
+		}
+		if next == "" {
+			r.Kind = strings.ToLower(dns.RcodeToString[in.Rcode]) + " (no address)"
+			return r
+		}
+		r.Chain = append(r.Chain, strings.TrimSuffix(next, "."))
+		name = next
+	}
+	r.Kind = "cname loop"
+	return r
+}
+
+// Prove looks up every endpoint name from the endpoint's VNet, as written and fixed.
+// Endpoints the checks can't evaluate, or whose zones live outside the configuration, are skipped.
+func Prove(m *Model) ([]Proof, error) {
+	type job struct {
+		e    *Endpoint
+		vnet string
+		h    host
+	}
+	var jobs []job
+	for _, e := range m.Endpoints {
+		n := needs(m, e)
+		if n.err != nil || n.vnet == "" || len(e.Unresolved) > 0 || slices.ContainsFunc(e.ZoneIDs, func(k string) bool {
+			z := m.Zones[k]
+			return z == nil || z.External || z.Name == ""
+		}) {
+			continue
+		}
+		for _, h := range n.hosts {
+			jobs = append(jobs, job{e, n.vnet, h})
+		}
+	}
+	out := make([]Proof, len(jobs))
+	for pass, fixed := range []bool{false, true} {
+		addrs, stop, err := build(m, fixed).serve()
+		if err != nil {
+			return nil, err
+		}
+		for i, j := range jobs {
+			res := resolve(addrs[j.vnet], j.h.public)
+			vname := j.vnet
+			if v := m.VNets[j.vnet]; v != nil {
+				vname = v.Name
+			}
+			out[i].Endpoint, out[i].Loc, out[i].Host, out[i].VNet = j.e.Name, j.e.Loc, j.h.public, vname
+			if pass == 0 {
+				out[i].Before = res
+			} else {
+				out[i].After = res
+			}
+		}
+		stop()
+	}
+	return out, nil
+}

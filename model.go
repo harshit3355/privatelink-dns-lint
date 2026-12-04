@@ -1,0 +1,133 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+)
+
+// Loc is where something is written: file and 1-based line.
+type Loc struct {
+	File string
+	Line int
+}
+
+func (l Loc) String() string { return fmt.Sprintf("%s:%d", l.File, l.Line) }
+
+// Model is what the IaC declares about private endpoints and DNS, whatever the source format.
+// Keys are stable references: "tf:<address>" for Terraform, the lowercased ARM ID otherwise.
+type Model struct {
+	Endpoints []*Endpoint
+	Targets   map[string]*Target
+	Zones     map[string]*Zone
+	VNets     map[string]*VNet
+	Subnets   map[string]string // subnet key -> VNet key
+}
+
+// Endpoint is one private endpoint (one private service connection).
+type Endpoint struct {
+	Loc          Loc
+	Name         string
+	Target       string   // Target key; may be outside the configuration
+	Subresources []string // groupIds
+	Subnet       string   // subnet key
+	HasZoneGroup bool
+	ZoneGroupLoc Loc
+	ZoneIDs      []string // zone keys in the zone group
+	Unresolved   []string // values the reader couldn't work out
+}
+
+// Target is the resource an endpoint connects to.
+type Target struct {
+	Key, Type, Name, Region string
+	Flavor                  string // splits rows that share a type (Managed Redis vs Redis Enterprise)
+	Loc                     Loc
+	External                bool // referenced by ID only; type and name come from the ID
+}
+
+// Zone is a private DNS zone. External zones (data sources, literal IDs) have unknown links.
+type Zone struct {
+	Key, Name, RG string
+	Loc           Loc
+	External      bool
+	Links         []Link
+	Records       []Record
+}
+
+type Link struct {
+	VNet string
+	Loc  Loc
+}
+
+type Record struct {
+	Name string
+	IPs  []string
+	Loc  Loc
+}
+
+type VNet struct {
+	Key, Name, RG string
+	Loc           Loc
+	DNSServers    []string
+}
+
+func newModel() *Model {
+	return &Model{Targets: map[string]*Target{}, Zones: map[string]*Zone{}, VNets: map[string]*VNet{}, Subnets: map[string]string{}}
+}
+
+// armID splits /subscriptions/.../resourceGroups/rg/providers/Ns/type/name[/type/name] into
+// "ns/type[/type]", the last name and the resource group. ok is false for anything else.
+func armID(id string) (typ, name, rg string, ok bool) {
+	p := strings.Split(strings.Trim(id, "/"), "/")
+	for i := 0; i+1 < len(p); i++ {
+		if strings.EqualFold(p[i], "resourceGroups") {
+			rg = p[i+1]
+		}
+		if strings.EqualFold(p[i], "providers") && i+3 < len(p) {
+			rest := p[i+1:]
+			typ = rest[0]
+			for j := 1; j+1 < len(rest); j += 2 {
+				typ += "/" + rest[j]
+				name = rest[j+1]
+			}
+			return strings.ToLower(typ), name, rg, name != ""
+		}
+	}
+	return "", "", "", false
+}
+
+// externalZone registers a zone referenced only by ARM ID so checks can still name it.
+func (m *Model) externalZone(id string) string {
+	key := strings.ToLower(id)
+	if _, ok := m.Zones[key]; !ok {
+		_, name, rg, _ := armID(id)
+		m.Zones[key] = &Zone{Key: key, Name: strings.ToLower(name), RG: rg, External: true}
+	}
+	return key
+}
+
+func (m *Model) externalTarget(id string) string {
+	key := strings.ToLower(id)
+	if _, ok := m.Targets[key]; !ok {
+		typ, name, _, _ := armID(id)
+		m.Targets[key] = &Target{Key: key, Type: typ, Name: name, External: true}
+	}
+	return key
+}
+
+// VNetOf is the VNet an endpoint's subnet is in, or "".
+func (m *Model) VNetOf(e *Endpoint) string { return m.Subnets[e.Subnet] }
+
+// ZoneSeenBy returns the zone named name that vnet resolves through, if one is linked to it.
+func (m *Model) ZoneSeenBy(vnet, name string) *Zone {
+	for _, z := range m.Zones {
+		if z.Name != name {
+			continue
+		}
+		for _, l := range z.Links {
+			if l.VNet == vnet {
+				return z
+			}
+		}
+	}
+	return nil
+}
