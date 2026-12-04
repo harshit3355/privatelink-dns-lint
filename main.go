@@ -17,9 +17,19 @@ const usage = `usage: privatelink-dns-lint COMMAND PATH...
   check   report endpoints that won't resolve privately (exit 1 if any)
   prove   look each endpoint up in CoreDNS, as written and with the fixes
 
-PATH is a directory (searched for Terraform root modules and .bicep files) or a .bicep file.`
+PATH is a directory (searched for Terraform root modules and .bicep files) or a .bicep file.
+
+  privatelink-dns-lint bench MANIFEST RAWDIR BASELINE OUTDIR
+          score the tool and the landing-zone policy baseline on a frozen corpus`
 
 func main() {
+	if len(os.Args) == 6 && os.Args[1] == "bench" {
+		if err := bench(os.Args[2], os.Args[3], os.Args[4], os.Args[5]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return
+	}
 	if len(os.Args) < 3 || !slices.Contains([]string{"scan", "check", "prove"}, os.Args[1]) {
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
@@ -110,11 +120,7 @@ func load(path string) (models []*Model, problems []string) {
 		}
 		models = append(models, m)
 	}
-	called = bicepModules(bicepFiles)
-	for _, f := range bicepFiles {
-		if abs, _ := filepath.Abs(f); called[abs] {
-			continue
-		}
+	for _, f := range bicepRoots(bicepFiles) {
 		m, err := readBicep(f, path)
 		if err != nil {
 			problems = append(problems, err.Error())

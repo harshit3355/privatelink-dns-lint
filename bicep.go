@@ -111,6 +111,42 @@ func bicepModules(files []string) map[string]bool {
 	return out
 }
 
+// bicepRoots is the files worth compiling: not a local module of another file, and mentioning
+// a private endpoint itself or through its local modules. Compiling takes seconds per file, and
+// a modules/ directory is mostly files that can't declare an endpoint.
+// ponytail: a text match, so a registry module that creates endpoints without the caller
+// saying "privateEndpoint" anywhere is missed.
+func bicepRoots(files []string) []string {
+	local := bicepModules(files)
+	var out []string
+	for _, f := range files {
+		if abs, _ := filepath.Abs(f); !local[abs] && mentionsEndpoint(f, map[string]bool{}) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func mentionsEndpoint(path string, seen map[string]bool) bool {
+	if seen[path] {
+		return false
+	}
+	seen[path] = true
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	if strings.Contains(strings.ToLower(string(b)), "privateendpoint") {
+		return true
+	}
+	for _, m := range parseBicepSource(path, filepath.Dir(path)).modules {
+		if m.path != "" && mentionsEndpoint(m.path, seen) {
+			return true
+		}
+	}
+	return false
+}
+
 func bicepBin() string {
 	if b := os.Getenv("BICEP"); b != "" {
 		return b

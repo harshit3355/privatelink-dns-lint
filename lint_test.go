@@ -49,6 +49,9 @@ func TestFixtures(t *testing.T) {
 		{"hub-spoke", []string{"not-linked@main.tf:80", "duplicate-zone@main.tf:201", "no-zone-group@main.tf:207", "unchecked@main.tf:221"},
 			[]string{"public", "private", "nxdomain", "public"}, []string{"private", "private", "private", "private"}},
 		{"bicep-hub-spoke", []string{"not-linked@main.bicep:25", "no-zone-group@main.bicep:90"}, []string{"public", "public"}, []string{"private", "private"}},
+		{"cross-subscription", []string{"duplicate-zone@main.tf:114", "unused-zone@main.tf:133"}, []string{"nxdomain", "private"}, []string{"private", "private"}},
+		{"zone-ids", []string{"unchecked@main.tf:106"}, []string{"private", "private"}, []string{"private", "private"}},
+		{"usgov", []string{"unchecked@main.tf:43"}, nil, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.dir, func(t *testing.T) {

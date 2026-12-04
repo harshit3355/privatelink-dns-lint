@@ -2,3 +2,4 @@
 /privatelink-dns-lint
 /privatelink-dns-lint.exe
 corpus/raw/
+corpus/cache/

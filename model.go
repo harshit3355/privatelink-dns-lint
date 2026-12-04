@@ -22,6 +22,10 @@ type Model struct {
 	Zones     map[string]*Zone
 	VNets     map[string]*VNet
 	Subnets   map[string]string // subnet key -> VNet key
+	// VagueLinks are VNet links whose zone or VNet couldn't be worked out: any zone might be
+	// linked anywhere, so link checks are left unchecked.
+	VagueLinks []Loc
+	Cloud      string // "usgovernment", "china": the zone table covers the commercial cloud only
 }
 
 // Endpoint is one private endpoint (one private service connection).
@@ -75,6 +79,9 @@ type VNet struct {
 }
 
 const azureDNS = "168.63.129.16"
+
+// applyTimeIP stands in for an A record value that is only known after apply.
+const applyTimeIP = "10.254.254.254"
 
 // Resolver is the VNet whose Azure-provided DNS answers lookups made from VNet v. When v's first
 // DNS server is an address inside another VNet of the configuration (a DNS Private Resolver
@@ -165,8 +172,11 @@ func (m *Model) externalTarget(id string) string {
 func (m *Model) VNetOf(e *Endpoint) string { return m.Subnets[e.Subnet] }
 
 // ZoneSeenBy returns the zone named name that vnet resolves through, if one is linked to it.
+// Azure refuses a second link with the same zone name, so the first in key order wins, as in the
+// simulation.
 func (m *Model) ZoneSeenBy(vnet, name string) *Zone {
-	for _, z := range m.Zones {
+	for _, k := range sortedKeys(m.Zones) {
+		z := m.Zones[k]
 		if z.Name != name {
 			continue
 		}

@@ -1,0 +1,625 @@
+{
+  "source": {
+    "repo": "Azure/Azure-Landing-Zones-Library",
+    "commit": "189135720f8f93cee3e25838c89cc5b87210761a",
+    "paths": [
+      "platform/alz/policy_set_definitions/Deploy-Private-DNS-Zones.alz_policy_set_definition.json",
+      "platform/alz/policy_assignments/Deploy-Private-DNS-Zones.alz_policy_assignment.json"
+    ],
+    "builtin_policy_repo": {
+      "repo": "Azure/azure-policy",
+      "commit": "ef6a0f9af504ba0a6171aa4199a0d60065595675",
+      "license": "MIT"
+    },
+    "license": "MIT"
+  },
+  "entries": [
+    {
+      "type": null,
+      "groupId": "afs",
+      "zones": [
+        "privatelink.afs.azure.net"
+      ],
+      "policy": "06695360-db88-47f6-b976-7500d4297475",
+      "ref": "DINE-Private-DNS-Azure-File-Sync",
+      "displayName": "Configure Azure File Sync to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "amlworkspace",
+      "zones": [
+        "privatelink.api.azureml.ms",
+        "privatelink.notebooks.azure.net"
+      ],
+      "policy": "ee40564d-486e-4f68-a5ca-7a621edae0fb",
+      "ref": "DINE-Private-DNS-Azure-MachineLearningWorkspace",
+      "displayName": "Configure Azure Machine Learning workspace to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "AzureSiteRecovery",
+      "zones": [
+        "privatelink.siterecovery.windowsazure.com"
+      ],
+      "policy": "942bd215-1a66-44be-af65-6a1c0318dbe2",
+      "ref": "DINE-Private-DNS-Azure-Site-Recovery",
+      "displayName": "[Preview]: Configure Azure Recovery Services vaults to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "batchAccount",
+      "zones": [
+        "privatelink.batch.azure.com"
+      ],
+      "policy": "4ec38ebc-381f-45ee-81a4-acbc4be878f8",
+      "ref": "DINE-Private-DNS-Azure-Batch",
+      "displayName": "Deploy - Configure private DNS zones for private endpoints that connect to Batch accounts"
+    },
+    {
+      "type": null,
+      "groupId": "blob",
+      "zones": [
+        "privatelink.blob.core.windows.net"
+      ],
+      "policy": "75973700-529f-4de2-b794-fb9b6781b6b0",
+      "ref": "DINE-Private-DNS-Azure-Storage-Blob",
+      "displayName": "Configure a private DNS Zone ID for blob groupID"
+    },
+    {
+      "type": null,
+      "groupId": "blob_secondary",
+      "zones": [
+        "privatelink.blob.core.windows.net"
+      ],
+      "policy": "d847d34b-9337-4e2d-99a5-767e5ac9c582",
+      "ref": "DINE-Private-DNS-Azure-Storage-Blob-Sec",
+      "displayName": "Configure a private DNS Zone ID for blob_secondary groupID"
+    },
+    {
+      "type": null,
+      "groupId": "configurationStores",
+      "zones": [
+        "privatelink.azconfig.io"
+      ],
+      "policy": "7a860e27-9ca2-4fc6-822d-c2d248c300df",
+      "ref": "DINE-Private-DNS-Azure-App",
+      "displayName": "Configure private DNS zones for private endpoints connected to App Configuration"
+    },
+    {
+      "type": null,
+      "groupId": "dataFactory",
+      "zones": [
+        "privatelink.datafactory.azure.net"
+      ],
+      "policy": "86cd96e1-1745-420d-94d4-d3f2fe415aa4",
+      "ref": "DINE-Private-DNS-Azure-DataFactory",
+      "displayName": "Configure private DNS zones for private endpoints that connect to Azure Data Factory"
+    },
+    {
+      "type": null,
+      "groupId": "dfs",
+      "zones": [
+        "privatelink.dfs.core.windows.net"
+      ],
+      "policy": "83c6fe0f-2316-444a-99a1-1ecd8a7872ca",
+      "ref": "DINE-Private-DNS-Azure-Storage-DFS",
+      "displayName": "Configure a private DNS Zone ID for dfs groupID"
+    },
+    {
+      "type": null,
+      "groupId": "dfs_secondary",
+      "zones": [
+        "privatelink.dfs.core.windows.net"
+      ],
+      "policy": "90bd4cb3-9f59-45f7-a6ca-f69db2726671",
+      "ref": "DINE-Private-DNS-Azure-Storage-DFS-Sec",
+      "displayName": "Configure a private DNS Zone ID for dfs_secondary groupID"
+    },
+    {
+      "type": null,
+      "groupId": "domain",
+      "zones": [
+        "privatelink.eventgrid.azure.net"
+      ],
+      "policy": "d389df0a-e0d7-4607-833c-75a6fdac2c2d",
+      "ref": "DINE-Private-DNS-Azure-EventGridDomains",
+      "displayName": "Deploy - Configure Azure Event Grid domains to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "DSCAndHybridWorker",
+      "zones": [
+        "privatelink.azure-automation.net"
+      ],
+      "policy": "6dd01e4f-1be1-4e80-9d0b-d109e04cb064",
+      "ref": "DINE-Private-DNS-Azure-Automation-DSCHybrid",
+      "displayName": "Configure Azure Automation accounts with private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "file",
+      "zones": [
+        "privatelink.file.core.windows.net"
+      ],
+      "policy": "6df98d03-368a-4438-8730-a93c4d7693d6",
+      "ref": "DINE-Private-DNS-Azure-Storage-File",
+      "displayName": "Configure a private DNS Zone ID for file groupID"
+    },
+    {
+      "type": null,
+      "groupId": "iotApp",
+      "zones": [
+        "privatelink.azureiotcentral.com"
+      ],
+      "policy": "d627d7c6-ded5-481a-8f2e-7e16b1e6faf6",
+      "ref": "DINE-Private-DNS-Azure-IoTCentral",
+      "displayName": "Deploy - Configure IoT Central to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "iotDps",
+      "zones": [
+        "privatelink.azure-devices-provisioning.net"
+      ],
+      "policy": "aaa64d2d-2fa3-45e5-b332-0b031b9b30e8",
+      "ref": "DINE-Private-DNS-Azure-IoT",
+      "displayName": "Configure IoT Hub device provisioning instances to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "iotHub",
+      "zones": [
+        "privatelink.azure-devices.net"
+      ],
+      "policy": "c99ce9c1-ced7-4c3e-aca0-10e69ce0cb02",
+      "ref": "DINE-Private-DNS-Azure-IoTHubs",
+      "displayName": "Deploy - Configure Azure IoT Hubs to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "namespace",
+      "zones": [
+        "privatelink.servicebus.windows.net"
+      ],
+      "policy": "ed66d4f5-8220-45dc-ab4a-20d1749c74e6",
+      "ref": "DINE-Private-DNS-Azure-EventHubNamespace",
+      "displayName": "Configure Event Hub namespaces to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "namespace",
+      "zones": [
+        "privatelink.servicebus.windows.net"
+      ],
+      "policy": "f0fcf93c-c063-4071-9668-c47474bd3564",
+      "ref": "DINE-Private-DNS-Azure-ServiceBusNamespace",
+      "displayName": "Configure Service Bus namespaces to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "portal",
+      "zones": [
+        "privatelink.adf.azure.com"
+      ],
+      "policy": "86cd96e1-1745-420d-94d4-d3f2fe415aa4",
+      "ref": "DINE-Private-DNS-Azure-DataFactory-Portal",
+      "displayName": "Configure private DNS zones for private endpoints that connect to Azure Data Factory"
+    },
+    {
+      "type": null,
+      "groupId": "queue",
+      "zones": [
+        "privatelink.queue.core.windows.net"
+      ],
+      "policy": "bcff79fb-2b0d-47c9-97e5-3023479b00d1",
+      "ref": "DINE-Private-DNS-Azure-Storage-Queue",
+      "displayName": "Configure a private DNS Zone ID for queue groupID"
+    },
+    {
+      "type": null,
+      "groupId": "queue_secondary",
+      "zones": [
+        "privatelink.queue.core.windows.net"
+      ],
+      "policy": "da9b4ae8-5ddc-48c5-b9c0-25f8abf7a3d6",
+      "ref": "DINE-Private-DNS-Azure-Storage-Queue-Sec",
+      "displayName": "Configure a private DNS Zone ID for queue_secondary groupID"
+    },
+    {
+      "type": null,
+      "groupId": "redisCache",
+      "zones": [
+        "privatelink.redis.cache.windows.net"
+      ],
+      "policy": "e016b22b-e0eb-436d-8fd7-160c4eaed6e2",
+      "ref": "DINE-Private-DNS-Azure-RedisCache",
+      "displayName": "Configure Azure Cache for Redis to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "registry",
+      "zones": [
+        "privatelink.azurecr.io"
+      ],
+      "policy": "e9585a95-5b8c-4d03-b193-dc7eb5ac4c32",
+      "ref": "DINE-Private-DNS-Azure-ACR",
+      "displayName": "Configure Container registries to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "searchService",
+      "zones": [
+        "privatelink.search.windows.net"
+      ],
+      "policy": "fbc14a67-53e4-4932-abcc-2049c6706009",
+      "ref": "DINE-Private-DNS-Azure-CognitiveSearch",
+      "displayName": "Configure Azure AI Search services to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "signalr",
+      "zones": [
+        "privatelink.service.signalr.net"
+      ],
+      "policy": "b0e86710-7fb7-4a6c-a064-32e9b829509e",
+      "ref": "DINE-Private-DNS-Azure-SignalR",
+      "displayName": "Deploy - Configure private DNS zones for private endpoints connect to Azure SignalR Service"
+    },
+    {
+      "type": null,
+      "groupId": "table",
+      "zones": [
+        "privatelink.table.core.windows.net"
+      ],
+      "policy": "028bbd88-e9b5-461f-9424-a1b63a7bee1a",
+      "ref": "DINE-Private-DNS-Azure-Storage-Table",
+      "displayName": "Configure a private DNS Zone ID for table groupID"
+    },
+    {
+      "type": null,
+      "groupId": "table_secondary",
+      "zones": [
+        "privatelink.table.core.windows.net"
+      ],
+      "policy": "c1d634a5-f73d-4cdd-889f-2cc7006eb47f",
+      "ref": "DINE-Private-DNS-Azure-Storage-Table-Secondary",
+      "displayName": "Configure a private DNS Zone ID for table_secondary groupID"
+    },
+    {
+      "type": null,
+      "groupId": "topic",
+      "zones": [
+        "privatelink.eventgrid.azure.net"
+      ],
+      "policy": "baf19753-7502-405f-8745-370519b20483",
+      "ref": "DINE-Private-DNS-Azure-EventGridTopics",
+      "displayName": "Deploy - Configure Azure Event Grid topics to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "vault",
+      "zones": [
+        "privatelink.vaultcore.azure.net"
+      ],
+      "policy": "ac673a9a-f77d-4846-b2d8-a57f8e1c01d4",
+      "ref": "DINE-Private-DNS-Azure-KeyVault",
+      "displayName": "Configure Azure Key Vaults to use private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "web",
+      "zones": [
+        "privatelink.web.core.windows.net"
+      ],
+      "policy": "9adab2a5-05ba-4fbd-831a-5bf958d04218",
+      "ref": "DINE-Private-DNS-Azure-Storage-StaticWeb",
+      "displayName": "Configure a private DNS Zone ID for web groupID"
+    },
+    {
+      "type": null,
+      "groupId": "web_secondary",
+      "zones": [
+        "privatelink.web.core.windows.net"
+      ],
+      "policy": "d19ae5f1-b303-4b82-9ca8-7682749faf0c",
+      "ref": "DINE-Private-DNS-Azure-Storage-StaticWeb-Sec",
+      "displayName": "Configure a private DNS Zone ID for web_secondary groupID"
+    },
+    {
+      "type": null,
+      "groupId": "Webhook",
+      "zones": [
+        "privatelink.azure-automation.net"
+      ],
+      "policy": "6dd01e4f-1be1-4e80-9d0b-d109e04cb064",
+      "ref": "DINE-Private-DNS-Azure-Automation-Webhook",
+      "displayName": "Configure Azure Automation accounts with private DNS zones"
+    },
+    {
+      "type": null,
+      "groupId": "webpubsub",
+      "zones": [
+        "privatelink.webpubsub.azure.com"
+      ],
+      "policy": "0b026355-49cb-467b-8ac4-f777874e175a",
+      "ref": "DINE-Private-DNS-Azure-Web",
+      "displayName": "Configure Azure Web PubSub Service to use private DNS zones"
+    },
+    {
+      "type": "microsoft.botservice/botservices",
+      "groupId": "Bot",
+      "zones": [
+        "privatelink.directline.botframework.com"
+      ],
+      "policy": "6a4e6f44-f2af-4082-9702-033c9e88b9f8",
+      "ref": "DINE-Private-DNS-Azure-BotService",
+      "displayName": "Configure BotService resources to use private DNS zones"
+    },
+    {
+      "type": "microsoft.cognitiveservices/accounts",
+      "groupId": "account",
+      "zones": [
+        "privatelink.cognitiveservices.azure.com"
+      ],
+      "policy": "c4bc6f10-cb41-49eb-b000-d5ab82e2a091",
+      "ref": "DINE-Private-DNS-Azure-CognitiveServices",
+      "displayName": "Configure Cognitive Services accounts to use private DNS zones"
+    },
+    {
+      "type": "microsoft.compute/diskaccesses",
+      "groupId": "disks",
+      "zones": [
+        "privatelink.blob.core.windows.net"
+      ],
+      "policy": "bc05b96c-0b36-4ca9-82f0-5c53f96ce05a",
+      "ref": "DINE-Private-DNS-Azure-DiskAccess",
+      "displayName": "Configure disk access resources to use private DNS zones"
+    },
+    {
+      "type": "microsoft.dashboard/grafana",
+      "groupId": "grafana",
+      "zones": [
+        "privatelink.grafana.azure.com"
+      ],
+      "policy": "4c8537f8-cd1b-49ec-b704-18e82a42fd58",
+      "ref": "DINE-Private-DNS-Azure-ManagedGrafanaWorkspace",
+      "displayName": "Configure Azure Managed Grafana workspaces to use private DNS zones"
+    },
+    {
+      "type": "microsoft.databricks/workspaces",
+      "groupId": "browser_authentication",
+      "zones": [
+        "privatelink.azuredatabricks.net"
+      ],
+      "policy": "0eddd7f3-3d9b-4927-a07a-806e8ac9486c",
+      "ref": "DINE-Private-DNS-Azure-Databricks-Browser-AuthN",
+      "displayName": "Configure Azure Databricks workspace to use private DNS zones"
+    },
+    {
+      "type": "microsoft.databricks/workspaces",
+      "groupId": "databricks_ui_api",
+      "zones": [
+        "privatelink.azuredatabricks.net"
+      ],
+      "policy": "0eddd7f3-3d9b-4927-a07a-806e8ac9486c",
+      "ref": "DINE-Private-DNS-Azure-Databricks-UI-Api",
+      "displayName": "Configure Azure Databricks workspace to use private DNS zones"
+    },
+    {
+      "type": "microsoft.desktopvirtualization/hostpools",
+      "groupId": "connection",
+      "zones": [
+        "privatelink.wvd.microsoft.com"
+      ],
+      "policy": "9427df23-0f42-4e1e-bf99-a6133d841c4a",
+      "ref": "DINE-Private-DNS-Azure-VirtualDesktopHostpool",
+      "displayName": "Configure Azure Virtual Desktop hostpool resources to use private DNS zones"
+    },
+    {
+      "type": "microsoft.desktopvirtualization/workspaces",
+      "groupId": "feed",
+      "zones": [
+        "privatelink.wvd.microsoft.com"
+      ],
+      "policy": "34804460-d88b-4922-a7ca-537165e060ed",
+      "ref": "DINE-Private-DNS-Azure-VirtualDesktopWorkspace",
+      "displayName": "Configure Azure Virtual Desktop workspace resources to use private DNS zones"
+    },
+    {
+      "type": "microsoft.deviceupdate/accounts",
+      "groupId": "DeviceUpdate",
+      "zones": [
+        "privatelink.azure-devices.net"
+      ],
+      "policy": "a222b93a-e6c2-4c01-817f-21e092455b2a",
+      "ref": "DINE-Private-DNS-Azure-IoTDeviceupdate",
+      "displayName": "Configure Azure Device Update for IoT Hub accounts to use private DNS zones"
+    },
+    {
+      "type": "microsoft.documentdb/databaseaccounts",
+      "groupId": "Cassandra",
+      "zones": [
+        "privatelink.cassandra.cosmos.azure.com"
+      ],
+      "policy": "a63cc0bd-cda4-4178-b705-37dc439d3e0f",
+      "ref": "DINE-Private-DNS-Azure-Cosmos-Cassandra",
+      "displayName": "Configure CosmosDB accounts to use private DNS zones"
+    },
+    {
+      "type": "microsoft.documentdb/databaseaccounts",
+      "groupId": "Gremlin",
+      "zones": [
+        "privatelink.gremlin.cosmos.azure.com"
+      ],
+      "policy": "a63cc0bd-cda4-4178-b705-37dc439d3e0f",
+      "ref": "DINE-Private-DNS-Azure-Cosmos-Gremlin",
+      "displayName": "Configure CosmosDB accounts to use private DNS zones"
+    },
+    {
+      "type": "microsoft.documentdb/databaseaccounts",
+      "groupId": "MongoDB",
+      "zones": [
+        "privatelink.mongo.cosmos.azure.com"
+      ],
+      "policy": "a63cc0bd-cda4-4178-b705-37dc439d3e0f",
+      "ref": "DINE-Private-DNS-Azure-Cosmos-MongoDB",
+      "displayName": "Configure CosmosDB accounts to use private DNS zones"
+    },
+    {
+      "type": "microsoft.documentdb/databaseaccounts",
+      "groupId": "SQL",
+      "zones": [
+        "privatelink.documents.azure.com"
+      ],
+      "policy": "a63cc0bd-cda4-4178-b705-37dc439d3e0f",
+      "ref": "DINE-Private-DNS-Azure-Cosmos-SQL",
+      "displayName": "Configure CosmosDB accounts to use private DNS zones"
+    },
+    {
+      "type": "microsoft.documentdb/databaseaccounts",
+      "groupId": "Table",
+      "zones": [
+        "privatelink.table.cosmos.azure.com"
+      ],
+      "policy": "a63cc0bd-cda4-4178-b705-37dc439d3e0f",
+      "ref": "DINE-Private-DNS-Azure-Cosmos-Table",
+      "displayName": "Configure CosmosDB accounts to use private DNS zones"
+    },
+    {
+      "type": "microsoft.hdinsight/clusters",
+      "groupId": "cluster",
+      "zones": [
+        "privatelink.azurehdinsight.net"
+      ],
+      "policy": "43d6e3bd-fc6a-4b44-8b4d-2151d8736a11",
+      "ref": "DINE-Private-DNS-Azure-HDInsight",
+      "displayName": "Configure Azure HDInsight clusters to use private DNS zones"
+    },
+    {
+      "type": "microsoft.hybridcompute/privatelinkscopes",
+      "groupId": "hybridcompute",
+      "zones": [
+        "privatelink.guestconfiguration.azure.com",
+        "privatelink.his.arc.azure.com",
+        "privatelink.dp.kubernetesconfiguration.azure.com"
+      ],
+      "policy": "55c4db33-97b0-437b-8469-c4f4498f5df9",
+      "ref": "DINE-Private-DNS-Azure-Arc",
+      "displayName": "Configure Azure Arc Private Link Scopes to use private DNS zones"
+    },
+    {
+      "type": "microsoft.insights/privatelinkscopes",
+      "groupId": "azuremonitor",
+      "zones": [
+        "privatelink.monitor.azure.com",
+        "privatelink.oms.opinsights.azure.com",
+        "privatelink.ods.opinsights.azure.com",
+        "privatelink.agentsvc.azure-automation.net",
+        "privatelink.blob.core.windows.net"
+      ],
+      "policy": "437914ee-c176-4fff-8986-7e05eb971365",
+      "ref": "DINE-Private-DNS-Azure-Monitor",
+      "displayName": "Configure Azure Monitor Private Link Scope to use private DNS zones"
+    },
+    {
+      "type": "microsoft.media/mediaservices",
+      "groupId": "keydelivery",
+      "zones": [
+        "privatelink.media.azure.net"
+      ],
+      "policy": "b4a7f6c1-585e-4177-ad5b-c2c93f4bb991",
+      "ref": "DINE-Private-DNS-Azure-MediaServices-Key",
+      "displayName": "[Deprecated]: Configure Azure Media Services to use private DNS zones"
+    },
+    {
+      "type": "microsoft.media/mediaservices",
+      "groupId": "liveevent",
+      "zones": [
+        "privatelink.media.azure.net"
+      ],
+      "policy": "b4a7f6c1-585e-4177-ad5b-c2c93f4bb991",
+      "ref": "DINE-Private-DNS-Azure-MediaServices-Live",
+      "displayName": "[Deprecated]: Configure Azure Media Services to use private DNS zones"
+    },
+    {
+      "type": "microsoft.media/mediaservices",
+      "groupId": "streamingendpoint",
+      "zones": [
+        "privatelink.media.azure.net"
+      ],
+      "policy": "b4a7f6c1-585e-4177-ad5b-c2c93f4bb991",
+      "ref": "DINE-Private-DNS-Azure-MediaServices-Stream",
+      "displayName": "[Deprecated]: Configure Azure Media Services to use private DNS zones"
+    },
+    {
+      "type": "microsoft.migrate/assessmentprojects",
+      "groupId": "Default",
+      "zones": [
+        "privatelink.prod.migration.windowsazure.com"
+      ],
+      "policy": "7590a335-57cf-4c95-babd-ecbc8fafeb1f",
+      "ref": "DINE-Private-DNS-Azure-Migrate",
+      "displayName": "Configure Azure Migrate resources to use private DNS zones"
+    },
+    {
+      "type": "microsoft.recoveryservices/vaults",
+      "groupId": "AzureBackup",
+      "zones": [
+        "privatelink.{regioncode}.backup.windowsazure.com",
+        "privatelink.blob.core.windows.net",
+        "privatelink.queue.core.windows.net"
+      ],
+      "policy": "af783da1-4ad1-42be-800d-d19c70038820",
+      "ref": "DINE-Private-DNS-Azure-Site-Recovery-Backup",
+      "displayName": "Configure Recovery Services vaults to use private DNS zones for backup"
+    },
+    {
+      "type": "microsoft.synapse/workspaces",
+      "groupId": "Dev",
+      "zones": [
+        "privatelink.dev.azuresynapse.net"
+      ],
+      "policy": "1e5ed725-f16c-478b-bd4b-7bfa2f7940b9",
+      "ref": "DINE-Private-DNS-Azure-Synapse-Dev",
+      "displayName": "Configure Azure Synapse workspaces to use private DNS zones"
+    },
+    {
+      "type": "microsoft.synapse/workspaces",
+      "groupId": "Sql",
+      "zones": [
+        "privatelink.sql.azuresynapse.net"
+      ],
+      "policy": "1e5ed725-f16c-478b-bd4b-7bfa2f7940b9",
+      "ref": "DINE-Private-DNS-Azure-Synapse-SQL",
+      "displayName": "Configure Azure Synapse workspaces to use private DNS zones"
+    },
+    {
+      "type": "microsoft.synapse/workspaces",
+      "groupId": "SqlOnDemand",
+      "zones": [
+        "privatelink.sql.azuresynapse.net"
+      ],
+      "policy": "1e5ed725-f16c-478b-bd4b-7bfa2f7940b9",
+      "ref": "DINE-Private-DNS-Azure-Synapse-SQL-OnDemand",
+      "displayName": "Configure Azure Synapse workspaces to use private DNS zones"
+    },
+    {
+      "type": "microsoft.web/sites",
+      "groupId": "sites",
+      "zones": [
+        "privatelink.azurewebsites.net"
+      ],
+      "policy": "b318f84a-b872-429b-ac6d-a01b96814452",
+      "ref": "DINE-Private-DNS-Azure-AppServices",
+      "displayName": "Configure App Service apps to use private DNS zones"
+    }
+  ],
+  "notes": [
+    "type is null where the built-in rule matches only privateEndpoints/...groupIds[*] and never names the target service; type cannot be derived from the files (use displayName/groupId).",
+    "zones come from the set's dnsZoneNames defaults (the path taken when dnsZoneSubscriptionId is set); placeholders {regionname}/{regioncode} are kept literally. The assignment's literal IDs are compared in the notes below.",
+    "DINE-Private-DNS-Azure-Site-Recovery-Backup: set dnsZoneNames.azureSiteRecoveryBackupPrivateDnsZoneId='privatelink.{regioncode}.backup.windowsazure.com' but assignment parameter azureSiteRecoveryBackupPrivateDnsZoneId ends in 'privatelink.ne.backup.windowsazure.com'",
+    "dnsZoneNames.azureAcrDataPrivateDnsZoneId='{regionName}.data.privatelink.azurecr.io' is defined in the set but no policy reference uses it",
+    "dnsZoneNames.azureDataExplorerPrivateDnsZoneId='privatelink.{regionName}.kusto.windows.net' is defined in the set but no policy reference uses it",
+    "dnsZoneNames.azureKubernetesManagementPrivateDnsZoneId='privatelink.{regionName}.azmk8s.io' is defined in the set but no policy reference uses it"
+  ]
+}

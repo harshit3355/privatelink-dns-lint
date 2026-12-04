@@ -1,0 +1,23 @@
+{
+ "azurerm_private_endpoint extension:tf size:0..749": 807,
+ "azurerm_private_endpoint extension:tf size:750..1124": 628,
+ "azurerm_private_endpoint extension:tf size:1125..1499": 656,
+ "azurerm_private_endpoint extension:tf size:1500..1874": 835,
+ "azurerm_private_endpoint extension:tf size:1875..2249": 613,
+ "azurerm_private_endpoint extension:tf size:2250..2999": 986,
+ "azurerm_private_endpoint extension:tf size:3000..3749": 826,
+ "azurerm_private_endpoint extension:tf size:3750..4499": 541,
+ "azurerm_private_endpoint extension:tf size:4500..5999": 814,
+ "azurerm_private_endpoint extension:tf size:6000..8999": 1000,
+ "azurerm_private_endpoint extension:tf size:9000..11999": 367,
+ "azurerm_private_endpoint extension:tf size:>11999": 686,
+ "Microsoft.Network/privateEndpoints extension:bicep size:0..1499": 568,
+ "Microsoft.Network/privateEndpoints extension:bicep size:1500..2249": 579,
+ "Microsoft.Network/privateEndpoints extension:bicep size:2250..2999": 568,
+ "Microsoft.Network/privateEndpoints extension:bicep size:3000..4499": 732,
+ "Microsoft.Network/privateEndpoints extension:bicep size:4500..5999": 506,
+ "Microsoft.Network/privateEndpoints extension:bicep size:6000..11999": 822,
+ "Microsoft.Network/privateEndpoints extension:bicep size:>11999": 818,
+ "units found": 8491,
+ "units sampled": 3000
+}

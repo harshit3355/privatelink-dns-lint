@@ -74,6 +74,7 @@ func (r Resolution) String() string {
 
 // Proof is one name looked up from one VNet, as written and with the tool's fix applied.
 type Proof struct {
+	ep            *Endpoint
 	Endpoint      string
 	Loc           Loc
 	Host, VNet    string
@@ -353,7 +354,7 @@ func Prove(m *Model) ([]Proof, error) {
 				if v := m.VNets[j.from]; v != nil {
 					vname = v.Name
 				}
-				out[i].Endpoint, out[i].Loc, out[i].Host, out[i].VNet = j.e.Name, j.e.Loc, j.h.public, vname
+				out[i].ep, out[i].Endpoint, out[i].Loc, out[i].Host, out[i].VNet = j.e, j.e.Name, j.e.Loc, j.h.public, vname
 				if pass == 0 {
 					out[i].Before = res
 				} else {

@@ -2,14 +2,16 @@ package main
 
 import (
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 )
 
 // Finding is one problem with one private endpoint, at the line to change.
 type Finding struct {
-	Rule     string // no-zone-group, wrong-zone, missing-zone, not-linked, duplicate-zone, unchecked
-	Severity string // error (resolves publicly or not at all), warning, note (can't tell)
+	Rule     string // no-zone-group, wrong-zone, missing-zone, not-linked, duplicate-zone, unused-zone, unchecked
+	Severity string // error (resolves publicly or not at all), warning, info (harmless), note (can't tell)
 	Loc      Loc
 	Endpoint string
 	Message  string
@@ -41,6 +43,9 @@ func (n need) provable() bool {
 	return !slices.ContainsFunc(n.Zones, func(z string) bool { return strings.Contains(z, "*") })
 }
 
+// sovereign matches zone names of Azure Government and Azure operated by 21Vianet.
+var sovereign = regexp.MustCompile(`\.(usgovcloudapi\.net|azure\.us|chinacloudapi\.cn|azure\.cn)$`)
+
 func needs(m *Model, e *Endpoint) need {
 	t := m.Targets[e.Target]
 	switch {
@@ -48,11 +53,21 @@ func needs(m *Model, e *Endpoint) need {
 		return need{err: fmt.Errorf("can't tell what the endpoint connects to (%s)", strings.Join(e.Unresolved, ", "))}
 	case len(e.Subresources) > 1:
 		return need{err: fmt.Errorf("more than one subresource (%s)", strings.Join(e.Subresources, ", "))}
+	case m.Cloud != "":
+		return need{err: fmt.Errorf("the configuration targets the %s cloud, and the zone table covers the commercial cloud only", m.Cloud)}
+	}
+	for _, id := range e.ZoneIDs {
+		if z := m.Zones[id]; z != nil && sovereign.MatchString(z.Name) {
+			return need{err: fmt.Errorf("zone %s is in a sovereign cloud, and the zone table covers the commercial cloud only", z.Name)}
+		}
 	}
 	r, err := Required(t.Type, e.Subresources[0], t.Region, t.Flavor)
 	n := need{Need: r, vnet: m.VNetOf(e), err: err}
 	if n.vnet != "" {
 		n.dns, n.dnsErr = m.Resolver(n.vnet)
+	}
+	if n.dnsErr == nil && len(m.VagueLinks) > 0 {
+		n.dnsErr = fmt.Errorf("the VNet link at %s can't be worked out", m.VagueLinks[0])
 	}
 	for _, z := range r.Zones {
 		n.hosts = append(n.hosts, hostFor(t, z))
@@ -92,11 +107,22 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 		where = fmt.Sprintf("VNet %s (where %s's DNS server is)", hub, where)
 	}
 	var out []Finding
+	if slices.Contains(e.Unresolved, "private_dns_zone_ids") {
+		loc := e.ZoneGroupLoc
+		if !e.HasZoneGroup {
+			loc = e.Loc
+		}
+		return []Finding{f("unchecked", "note", loc, "can't work out the zone group's zone IDs, or whether it has one (it depends on an input)", "")}
+	}
 	if !e.HasZoneGroup {
 		for i, z := range n.Zones {
 			zs := m.ZoneSeenBy(n.dns, z)
 			if zs != nil && zs.hasRecord(n.hosts[i].label) {
 				continue // a hand-written A record in a linked zone does the job
+			}
+			if n.dnsErr != nil && slices.ContainsFunc(slices.Collect(maps.Values(m.Zones)), func(o *Zone) bool { return o.Name == z && o.hasRecord(n.hosts[i].label) }) {
+				out = append(out, f("unchecked", "note", e.Loc, "a hand-written record exists in "+z+", but "+n.dnsErr.Error()+", so it can't be checked", ""))
+				continue
 			}
 			result := "it resolves to the public address"
 			switch {
@@ -111,9 +137,6 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 		}
 		return out
 	}
-	if slices.Contains(e.Unresolved, "private_dns_zone_ids") {
-		return []Finding{f("unchecked", "note", e.ZoneGroupLoc, "can't work out the zone group's zone IDs", "")}
-	}
 	var names []string
 	for _, id := range e.ZoneIDs {
 		z := m.Zones[id]
@@ -123,13 +146,19 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 		names = append(names, z.Name)
 	}
 	for _, name := range names {
-		if !n.Allows(name) {
+		switch {
+		case n.Allows(name):
+		case len(missing(n.Zones, names)) == 0: // every required zone is there too
+			out = append(out, f("unused-zone", "info", e.ZoneGroupLoc,
+				fmt.Sprintf("zone group also uses %s, where no %s (%s) name lives, so nothing is registered there", name, n.Svc.Service, e.Subresources[0]),
+				"remove "+name+" from the zone group"))
+		default:
 			out = append(out, f("wrong-zone", "error", e.ZoneGroupLoc,
 				fmt.Sprintf("zone group uses %s, but %s (%s) names live under %s, so nothing is registered there", name, n.Svc.Service, e.Subresources[0], strings.Join(n.Zones, ", ")),
 				fmt.Sprintf("use %s instead of %s", strings.Join(missing(n.Zones, names), ", "), name)))
 		}
 	}
-	wrong := len(out) > 0 // a wrong-zone finding already says which zone to use instead
+	wrong := slices.ContainsFunc(out, func(f Finding) bool { return f.Rule == "wrong-zone" }) // it already says which zone to use
 	for i, z := range n.Zones {
 		if len(missing([]string{z}, names)) > 0 {
 			if wrong {
@@ -158,7 +187,7 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 				out = append(out, f("unchecked", "note", e.Loc, "can't tell which VNet the endpoint's subnet is in, so links can't be checked", ""))
 			case n.dnsErr != nil:
 				out = append(out, f("unchecked", "note", e.Loc, n.dnsErr.Error()+", so links can't be checked", ""))
-			case zone.linked(n.dns):
+			case other == zone:
 			case other != nil:
 				result := "NXDOMAIN"
 				if other.fallsBack(n.dns) {

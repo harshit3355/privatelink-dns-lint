@@ -102,6 +102,7 @@ type tfSource struct {
 	decls   []*tfDecl
 	calls   []*tfCall
 	outputs map[string]hcl.Expression
+	cloud   string // provider "azurerm" environment, when it isn't the public cloud
 }
 
 type tfDecl struct {
@@ -146,6 +147,25 @@ type tfBlock struct {
 }
 
 func (b *tfBlock) key() string { return "tf:" + b.addr }
+
+// provider is the provider alias the block uses ("" for the default). Resources under another
+// alias can be in another subscription, so the same name and resource group don't make them
+// the same resource.
+// ponytail: aliases handed to modules through `providers = {}` aren't followed.
+func (b *tfBlock) provider() string {
+	a, ok := b.body.Attributes["provider"]
+	if !ok {
+		return ""
+	}
+	t, diags := hcl.AbsTraversalForExpr(a.Expr)
+	if diags.HasErrors() || len(t) < 2 {
+		return ""
+	}
+	if s, ok := t[1].(hcl.TraverseAttr); ok {
+		return s.Name
+	}
+	return ""
+}
 
 var tfFuncs = map[string]function.Function{
 	"lower": stdlib.LowerFunc, "upper": stdlib.UpperFunc, "format": stdlib.FormatFunc, "join": stdlib.JoinFunc,
@@ -257,6 +277,12 @@ func parseDir(dir, root string, seen map[string]*tfSource, depth int) (*tfSource
 				if a, ok := b.Body.Attributes["default"]; ok {
 					s.vars[b.Labels[0]] = a.Expr
 				}
+			case b.Type == "provider" && len(b.Labels) == 1 && b.Labels[0] == "azurerm":
+				if a, ok := b.Body.Attributes["environment"]; ok {
+					if env, _ := str(value(a.Expr, nil)); env != "" && !strings.EqualFold(env, "public") {
+						s.cloud = strings.ToLower(env)
+					}
+				}
 			case b.Type == "locals":
 				for n, a := range b.Body.Attributes {
 					s.locals[n] = a.Expr
@@ -304,6 +330,7 @@ func readTerraform(dir, root string) (*Model, error) {
 		mod.eval()
 	}
 	m := newModel()
+	m.Cloud = src.cloud
 	var blocks []*tfBlock
 	var avms []*tfAVM
 	mod.collect(&blocks, &avms)
@@ -627,6 +654,24 @@ func nested(body *hclsyntax.Body, typ string) []*hclsyntax.Block {
 	return out
 }
 
+// fromVar reports whether expr reads an input variable. A zone group left out or left empty by
+// an input is the caller's choice: with only the defaults in view, it can't be judged.
+// ponytail: direct var.x references only, not through locals.
+func fromVar(expr hcl.Expression) bool {
+	return slices.ContainsFunc(expr.Variables(), func(t hcl.Traversal) bool { return t.RootName() == "var" })
+}
+
+func dynamicFromVar(body *hclsyntax.Body, typ string) bool {
+	for _, blk := range body.Blocks {
+		if blk.Type == "dynamic" && len(blk.Labels) == 1 && blk.Labels[0] == typ {
+			if fe, ok := blk.Body.Attributes["for_each"]; ok && fromVar(fe.Expr) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func attrValue(b nb, name string) cty.Value {
 	if a, ok := b.body.Attributes[name]; ok {
 		return value(a.Expr, b.ctx)
@@ -636,8 +681,10 @@ func attrValue(b nb, name string) cty.Value {
 
 func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 	get := func(b *tfBlock, attr string) string { s, _ := str(b.vals[attr]); return s }
+	provider := map[string]string{} // zone or VNet key -> provider alias
 	// Pass 1: things endpoints point at.
 	for _, b := range blocks {
+		provider[b.key()] = b.provider()
 		switch {
 		case b.kind == "resource" && tfTargets[b.typ] != "":
 			flavor := tfFlavor[b.typ]
@@ -663,30 +710,48 @@ func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 		kind, _ := str(a.inputs["kind"])
 		m.Targets[key] = &Target{Key: key, Type: avmModules[a.call.avm][0], Name: name, Region: loc, Flavor: strings.ToLower(kind), Loc: a.call.loc}
 	}
-	vnetByName := func(name, rg string) string {
+	vnetByName := func(name, rg, prov string) string {
 		for _, k := range sortedKeys(m.VNets) {
 			v := m.VNets[k]
-			if v.Name != "" && v.Name == name && (rg == "" || v.RG == "" || strings.EqualFold(v.RG, rg)) {
+			if v.Name != "" && v.Name == name && provider[k] == prov && (rg == "" || v.RG == "" || strings.EqualFold(v.RG, rg)) {
 				return v.Key
 			}
 		}
 		return ""
 	}
-	zonesNamed := func(name, rg string) []*Zone {
+	zonesNamed := func(name, rg, prov string) []*Zone {
 		var out []*Zone
 		for _, k := range sortedKeys(m.Zones) {
 			z := m.Zones[k]
-			if z.Name != "" && z.Name == strings.ToLower(name) && (rg == "" || z.RG == "" || strings.EqualFold(z.RG, rg)) {
+			if z.Name != "" && z.Name == strings.ToLower(name) && provider[k] == prov && (rg == "" || z.RG == "" || strings.EqualFold(z.RG, rg)) {
 				out = append(out, z)
 			}
 		}
 		return out
 	}
+	// zonesOf finds the zones a link or record belongs to: by ID (azurerm 5.x private_dns_zone_id)
+	// or by name and resource group (earlier versions).
+	// known is false when the block names a zone that can't be worked out.
+	zonesOf := func(b *tfBlock, nameAttr string) (zs []*Zone, known bool) {
+		for _, attr := range []string{"private_dns_zone_id", "zone_id"} {
+			if v, ok := b.vals[attr]; ok && !v.IsNull() {
+				if !v.IsKnown() {
+					return nil, false
+				}
+				if z := m.Zones[m.ref(v, "zone", nil)]; z != nil {
+					return []*Zone{z}, true
+				}
+				return nil, true
+			}
+		}
+		name := get(b, nameAttr)
+		return zonesNamed(name, get(b, "resource_group_name"), b.provider()), name != ""
+	}
 	// Pass 2: subnets, links, records.
 	for _, b := range blocks {
 		switch {
 		case b.typ == "azurerm_subnet":
-			m.Subnets[b.key()] = vnetByName(get(b, "virtual_network_name"), get(b, "resource_group_name"))
+			m.Subnets[b.key()] = vnetByName(get(b, "virtual_network_name"), get(b, "resource_group_name"), b.provider())
 		case b.kind != "resource":
 		case b.typ == "azurerm_virtual_network_dns_servers":
 			id, _ := str(b.vals["virtual_network_id"])
@@ -694,14 +759,24 @@ func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 				v.setDNS(b.vals["dns_servers"])
 			}
 		case b.typ == "azurerm_private_dns_zone_virtual_network_link":
-			id, _ := str(b.vals["virtual_network_id"])
+			id, idKnown := str(b.vals["virtual_network_id"])
 			fallback := strings.EqualFold(get(b, "resolution_policy"), "NxDomainRedirect")
-			for _, z := range zonesNamed(get(b, "private_dns_zone_name"), get(b, "resource_group_name")) {
+			zs, known := zonesOf(b, "private_dns_zone_name")
+			if b.vague || !known || !idKnown || id == "" {
+				m.VagueLinks = append(m.VagueLinks, b.loc)
+			}
+			for _, z := range zs {
 				z.Links = append(z.Links, Link{VNet: vnetKey(id), Loc: b.loc, Fallback: fallback})
 			}
 		case b.typ == "azurerm_private_dns_a_record":
-			ips, _ := strs(b.vals["records"])
-			for _, z := range zonesNamed(get(b, "zone_name"), get(b, "resource_group_name")) {
+			ips, ok := strs(b.vals["records"])
+			if !ok {
+				// Only known after apply, almost always an endpoint's private_ip_address.
+				// ponytail: assumed private; a public IP here would be wrongly proved private.
+				ips = []string{applyTimeIP}
+			}
+			zs, _ := zonesOf(b, "zone_name")
+			for _, z := range zs {
 				z.Records = append(z.Records, Record{Name: strings.ToLower(get(b, "name")), IPs: ips, Loc: b.loc})
 			}
 		}
@@ -729,13 +804,14 @@ func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 			}
 		}
 		zgs, vague := nestedBlocks(b.body, "private_dns_zone_group", b.ctx)
-		if vague {
+		if vague || len(zgs) == 0 && dynamicFromVar(b.body, "private_dns_zone_group") {
 			e.Unresolved = append(e.Unresolved, "private_dns_zone_ids")
 		}
 		for _, zg := range zgs {
 			e.HasZoneGroup, e.ZoneGroupLoc = true, Loc{b.loc.File, zg.line}
 			ids, ok := strs(attrValue(zg, "private_dns_zone_ids"))
-			if !ok {
+			a := zg.body.Attributes["private_dns_zone_ids"]
+			if !ok || a != nil && fromVar(a.Expr) && (len(ids) == 0 || slices.Contains(ids, "")) {
 				e.Unresolved = append(e.Unresolved, "private_dns_zone_ids")
 			}
 			for _, id := range ids {
