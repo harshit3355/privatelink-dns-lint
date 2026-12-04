@@ -1,33 +1,58 @@
 package main
 
 import (
+	"fmt"
+	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// Each fixture reproduces one reported failure. The checks must name it at the right line, and
-// CoreDNS must show the name failing as written and resolving privately with the fix.
+// needBicep skips Bicep fixtures where the CLI isn't installed, except in CI.
+func needBicep(t *testing.T, dir string) {
+	if !strings.HasPrefix(dir, "bicep") {
+		return
+	}
+	if _, err := exec.LookPath(bicepBin()); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("bicep CLI not found")
+		}
+		t.Skip("bicep CLI not found; set BICEP or put it on PATH")
+	}
+}
+
+func loadOne(t *testing.T, dir string) *Model {
+	needBicep(t, dir)
+	models, problems := load("testdata/" + dir)
+	if len(problems) > 0 || len(models) != 1 {
+		t.Fatalf("%d models, problems %v", len(models), problems)
+	}
+	return models[0]
+}
+
+// Each fixture reproduces reported failures. The checks must name each one at the right file and
+// line, and CoreDNS must show the name failing as written and resolving privately with the fix.
 func TestFixtures(t *testing.T) {
 	cases := []struct {
 		dir           string
-		rules         []string // "rule@line"
+		rules         []string // "rule@file:line"
 		before, after []string // per proved name, in order
 	}{
-		{"redis-wrong-zone", []string{"wrong-zone@60"}, []string{"public"}, []string{"private"}},
-		{"redis-no-zone-group", []string{"no-zone-group@39"}, []string{"nxdomain"}, []string{"private"}},
-		{"backup-geo-code", []string{"wrong-zone@79"}, []string{"public", "private", "private"}, []string{"private", "private", "private"}},
+		{"redis-wrong-zone", []string{"wrong-zone@main.tf:60"}, []string{"public"}, []string{"private"}},
+		{"redis-no-zone-group", []string{"no-zone-group@main.tf:39"}, []string{"nxdomain"}, []string{"private"}},
+		{"backup-geo-code", []string{"wrong-zone@main.tf:79"}, []string{"public", "private", "private"}, []string{"private", "private", "private"}},
 		{"good", nil, []string{"private", "private"}, []string{"private", "private"}},
+		{"tf-modules", []string{"not-linked@main.tf:32", "wrong-zone@modules/kv-pe/main.tf:31"},
+			[]string{"private", "public", "nxdomain", "private"}, []string{"private", "private", "private", "private"}},
+		{"bicep-redis", []string{"wrong-zone@modules/private-endpoint.bicep:24"}, []string{"public", "private"}, []string{"private", "private"}},
 	}
 	for _, c := range cases {
 		t.Run(c.dir, func(t *testing.T) {
-			m, err := readTerraform("testdata/"+c.dir, "testdata/"+c.dir)
-			if err != nil {
-				t.Fatal(err)
-			}
+			m := loadOne(t, c.dir)
 			var got []string
 			for _, f := range Check(m) {
-				got = append(got, f.Rule+"@"+strings.TrimPrefix(f.Loc.String(), "main.tf:"))
+				got = append(got, f.Rule+"@"+f.Loc.String())
 			}
 			if !slices.Equal(got, c.rules) {
 				t.Errorf("findings %v, want %v", got, c.rules)
@@ -42,6 +67,38 @@ func TestFixtures(t *testing.T) {
 			}
 			if !slices.Equal(before, c.before) || !slices.Equal(after, c.after) {
 				t.Errorf("as written %v, fixed %v; want %v, %v", before, after, c.before, c.after)
+			}
+		})
+	}
+}
+
+// TestScan pins where each endpoint is reported and checks that the reader resolved everything:
+// for_each keys, local modules, dynamic blocks, AVM private_endpoints and Bicep modules.
+func TestScan(t *testing.T) {
+	cases := map[string][]string{
+		"tf-modules": {
+			`main.tf:54 azurerm_private_endpoint.sa["blob"]`,
+			`main.tf:54 azurerm_private_endpoint.sa["queue"]`,
+			`modules/kv-pe/main.tf:18 module.kv.azurerm_private_endpoint.this`,
+			`main.tf:83 module.st2.private_endpoints["blob"]`,
+		},
+		"bicep-redis": {
+			`modules/private-endpoint.bicep:8 pe-redis-app`,
+			`modules/private-endpoint.bicep:8 pe-kv-app`,
+		},
+	}
+	for dir, want := range cases {
+		t.Run(dir, func(t *testing.T) {
+			m := loadOne(t, dir)
+			var got []string
+			for _, e := range m.Endpoints {
+				got = append(got, fmt.Sprintf("%s %s", e.Loc, e.Name))
+				if len(e.Unresolved) > 0 || m.Targets[e.Target] == nil || !e.HasZoneGroup {
+					t.Errorf("%s: unresolved %v, target %q, zone group %v", e.Name, e.Unresolved, e.Target, e.HasZoneGroup)
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("endpoints\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}
 		})
 	}
