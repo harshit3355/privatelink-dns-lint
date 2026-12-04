@@ -1,4 +1,4 @@
-// Found by hand-checking the benchmark: the subnet ID is built with resourceId() in the
+// Found by reviewing the benchmark's findings: the subnet ID is built with resourceId() in the
 // deployment's resource group, and the VNet link uses a literal VNet ID with the same VNet name.
 // The deployment's resource group isn't known, so they may or may not be the same VNet: unchecked,
 // instead of not-linked.

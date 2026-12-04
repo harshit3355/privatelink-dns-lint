@@ -1,4 +1,4 @@
-# Reader cases found by hand-checking the benchmark:
+# Reader cases found by reviewing the benchmark's findings:
 #
 # - blob: azurerm 5.x links name the zone by private_dns_zone_id. Linked, so no finding.
 # - kv: no zone group, but a hand-written A record whose value is the endpoint's private IP,

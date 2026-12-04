@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -106,6 +107,9 @@ func bench(manifest, raw, baseline, outDir string) error {
 	if err != nil {
 		return err
 	}
+	if _, err := exec.LookPath(bicepBin()); err != nil { // or every Bicep unit would count as failed
+		return fmt.Errorf("bicep CLI not found: %w", err)
+	}
 	var alz alzTable
 	b, err := os.ReadFile(baseline)
 	if err != nil {
@@ -128,7 +132,8 @@ func bench(manifest, raw, baseline, outDir string) error {
 			for i := range work {
 				parsed[i] = readUnit(&units[i], root(&units[i]), called)
 				for j, pr := range parsed[i].problems { // paths relative to the repository
-					parsed[i].problems[j] = strings.ReplaceAll(pr, root(&units[i])+string(filepath.Separator), "")
+					pr = strings.ReplaceAll(pr, root(&units[i])+string(filepath.Separator), "")
+					parsed[i].problems[j] = strings.ReplaceAll(pr, raw+string(filepath.Separator), "")
 				}
 				if i%200 == 0 {
 					fmt.Fprintf(os.Stderr, "bench: reading unit %d\n", i)

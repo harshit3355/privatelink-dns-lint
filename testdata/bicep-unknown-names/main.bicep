@@ -1,4 +1,4 @@
-// Found by hand-checking the benchmark: two endpoints whose names are inputs with no default. The
+// Found by reviewing the benchmark's findings: two endpoints whose names are inputs with no default. The
 // names can't be worked out, so which endpoint the zone group (declared with parent:) belongs to
 // can't either: both are unchecked, instead of one getting the other's zone group.
 param blobEndpointName string

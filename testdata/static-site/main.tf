@@ -1,4 +1,4 @@
-# Static Web Apps, found by hand-checking the benchmark: the table lists
+# Static Web Apps, found by reviewing the benchmark's findings: the table lists
 # privatelink.azurestaticapps.net and privatelink.{partitionId}.azurestaticapps.net, but an app
 # needs only the one its default host name uses. A zone group with the partition zone is complete.
 # The partition is only known after deployment, so nothing is proved.

@@ -1,4 +1,4 @@
-# Hand-written A records instead of zone groups, found by hand-checking the benchmark:
+# Hand-written A records instead of zone groups, found by reviewing the benchmark's findings:
 #
 # - acr: a record for the registry name only. The regional data name (<registry>.<region>.data)
 #   gets NXDOMAIN, so pulls fail: no-zone-group for the data name.

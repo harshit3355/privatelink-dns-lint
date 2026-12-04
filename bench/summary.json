@@ -1,0 +1,191 @@
+{
+ "baseline": {
+  "builtin_policy_repo": {
+   "commit": "ef6a0f9af504ba0a6171aa4199a0d60065595675",
+   "license": "MIT",
+   "repo": "Azure/azure-policy"
+  },
+  "commit": "189135720f8f93cee3e25838c89cc5b87210761a",
+  "license": "MIT",
+  "paths": [
+   "platform/alz/policy_set_definitions/Deploy-Private-DNS-Zones.alz_policy_set_definition.json",
+   "platform/alz/policy_assignments/Deploy-Private-DNS-Zones.alz_policy_assignment.json"
+  ],
+  "repo": "Azure/Azure-Landing-Zones-Library"
+ },
+ "counts": {
+  "baseline vs truth": {
+   "flag / broken": 10,
+   "flag / ok": 21,
+   "no row / broken": 3,
+   "no row / ok": 53,
+   "pass / broken": 18,
+   "pass / ok": 368
+  },
+  "can't tell": {
+   "for_each/count": 251,
+   "private_dns_zone_ids": 1689,
+   "private_endpoints": 13,
+   "private_service_connection": 89,
+   "subnet": 2595,
+   "subresource_names": 300,
+   "target": 1678
+  },
+  "endpoints": {
+   "bicep": 1674,
+   "terraform": 2531
+  },
+  "findings": {
+   "error:duplicate-zone": 1,
+   "error:missing-zone": 2,
+   "error:no-zone-group": 322,
+   "error:not-linked": 17,
+   "error:wrong-zone": 30,
+   "info:unused-zone": 3,
+   "note:unchecked": 3353,
+   "warning:missing-zone": 13
+  },
+  "licences": {
+   "AGPL-3.0": 9,
+   "Apache-2.0": 164,
+   "BSD-2-Clause": 1,
+   "BSD-3-Clause": 3,
+   "CC-BY-4.0": 2,
+   "CC-BY-SA-4.0": 1,
+   "GPL-2.0": 1,
+   "GPL-3.0": 45,
+   "LGPL-3.0": 2,
+   "MIT": 1029,
+   "MPL-2.0": 31,
+   "NOASSERTION": 77,
+   "Unlicense": 5,
+   "none": 1628
+  },
+  "no zone group, not proved: policy fix": {
+   "can't tell": 24,
+   "no row": 70,
+   "right": 251,
+   "wrong": 14
+  },
+  "no zone group: policy fix": {
+   "no row": 35,
+   "right": 112,
+   "wrong": 3
+  },
+  "problems": {
+   "bicep": 258,
+   "terraform": 31
+  },
+  "tool": {
+   "can't tell": 3343,
+   "flag": 385,
+   "pass": 477
+  },
+  "tool vs truth": {
+   "flag / broken": 151,
+   "pass / ok": 472
+  },
+  "truth": {
+   "broken": 151,
+   "not proved": 3582,
+   "ok": 472
+  },
+  "units": {
+   "bicep": 1060,
+   "failed": 190,
+   "read": 2771,
+   "read through a caller": 37,
+   "terraform": 1938
+  }
+ },
+ "examples": {
+  "baseline false alarm": [
+   "https://github.com/Azure/Copilot-Studio-and-Azure/blob/ba8fe608745dd653d419fbb05701f466c723dbeb/accelerators/private-endpoint/infra/deploy.bicep#L236",
+   "https://github.com/Azure/Copilot-Studio-and-Azure/blob/ba8fe608745dd653d419fbb05701f466c723dbeb/accelerators/private-endpoint/infra/main.bicep#L182",
+   "https://github.com/Dhiraj9579/aks-platform/blob/a5ea24238c2bedc81e9aee95e18be1581e2668f4/terraform/main.tf#L169",
+   "https://github.com/Drageloz/agentic-ReAct/blob/ebd1c29cbd3e120b674c9242084954fd94387c56/terraform/main.tf#L301",
+   "https://github.com/HoussemDellai/ai-course/blob/f35da9569f7320c2b5601baaae9fff9610e0874c/360_apim_genai_openai_private_endpoint_dev/pe-ai-services.tf#L1"
+  ],
+  "baseline misses": [
+   "https://github.com/TunNetCom/TunNetCom-SilkRoadErp/blob/fdfcf07369225757a654cf5305a8d5901663d732/deployments/terraform/spoke-data.tf#L38",
+   "https://github.com/TunNetCom/TunNetCom-SilkRoadErp/blob/fdfcf07369225757a654cf5305a8d5901663d732/deployments/terraform/spoke-data.tf#L75",
+   "https://github.com/akselkvitberg/qr-code-run/blob/85aad51903b5a788c56a34e44631c3e37618a8cd/infra/main.tf#L214",
+   "https://github.com/bauerbrett/terraform1/blob/9d9fc6552ec0248e8345c35e579088c8ae208ce7/az-timb-net.tf#L54",
+   "https://github.com/ccaiccie/azure-network-security/blob/365097377ae3bbebe42fccfc49619b2a64d578a3/14-private-endpoint/module/storage.tf#L52"
+  ],
+  "error:duplicate-zone": [
+   "https://github.com/zeecodeio/test-private-endpoint-azure/blob/3a239a6093fd6dd5afe3f3c106fbf6f56450ce77/main.tf#L50"
+  ],
+  "error:missing-zone": [
+   "https://github.com/jimmyshah83/iac-az-cdktf/blob/852d64c72808e944e878aa672e7f1090655c5539/aoai.tf#L96",
+   "https://github.com/nthewara/foundry-bicep/blob/2a9a24b0610976eba682edec7d9147ff484e0fa9/diagnostics.bicep#L228"
+  ],
+  "error:no-zone-group": [
+   "https://github.com/AI-GBB-HLS-IP/agentic-ai-enterprise-blueprint/blob/5913ee6a2d60cd3cfaa1abdcc356e70f5faba833/infra/modules/foundry/private-endpoint.bicep#L47",
+   "https://github.com/AI-GBB-HLS-IP/agentic-ai-enterprise-blueprint/blob/5913ee6a2d60cd3cfaa1abdcc356e70f5faba833/infra/modules/foundry/private-endpoint.bicep#L87",
+   "https://github.com/AbdelAziz07-10/etic-notes-terraform/blob/9d40875ac594db6eb5bbc3ae89a053c448316934/iac/modules/storage/main.tf#L13",
+   "https://github.com/Abhi52811/Tf-Scripts/blob/c45aa4f65489c2419aab7a8037de404de0ba62f2/Day 8/storagePrivateEndpoint/main.tf#L51",
+   "https://github.com/Abhi52811/Tf-Scripts/blob/c45aa4f65489c2419aab7a8037de404de0ba62f2/Day 8/storagePrivateEndpoint/main.tf#L51"
+  ],
+  "error:not-linked": [
+   "https://github.com/TunNetCom/TunNetCom-SilkRoadErp/blob/fdfcf07369225757a654cf5305a8d5901663d732/deployments/terraform/spoke-data.tf#L38",
+   "https://github.com/TunNetCom/TunNetCom-SilkRoadErp/blob/fdfcf07369225757a654cf5305a8d5901663d732/deployments/terraform/spoke-data.tf#L75",
+   "https://github.com/akselkvitberg/qr-code-run/blob/85aad51903b5a788c56a34e44631c3e37618a8cd/infra/main.tf#L214",
+   "https://github.com/bauerbrett/terraform1/blob/9d9fc6552ec0248e8345c35e579088c8ae208ce7/az-timb-net.tf#L54",
+   "https://github.com/ccaiccie/azure-network-security/blob/365097377ae3bbebe42fccfc49619b2a64d578a3/14-private-endpoint/module/storage.tf#L52"
+  ],
+  "error:wrong-zone": [
+   "https://github.com/Azure/SAIL/blob/4f2886971b9e80eacf5afe3e5ace5bc5ca6bb522/infra/modules/dependent/keyvault.bicep#L50",
+   "https://github.com/JFredy10/Data_Lake_en_Azure/blob/a655991ec9425b27d7410cb7fc18889e9400c613/infrastructure/network.tf#L39",
+   "https://github.com/adaptive-ml-ops/terraform-azure-adaptive-engine/blob/a6a0ec3c1f748e02dbd90925a48ac86cc64ceb4c/redis/main.tf#L33",
+   "https://github.com/adelingabriel08/thinkworld-iac/blob/238cafb1663d8831dd84fab0a6916e6749a94d3e/data/modules/cosmos/main.tf#L37",
+   "https://github.com/azurecorner/datasynchro-managed-pool-private-infra/blob/3a9d14de88550ce0e1d3c518a207e779cd7cbffa/iac/terraform/storage.tf#L30"
+  ],
+  "info:unused-zone": [
+   "https://github.com/Dhiraj9579/aks-platform/blob/a5ea24238c2bedc81e9aee95e18be1581e2668f4/terraform/main.tf#L169",
+   "https://github.com/hydracz/terraform-azure-cvm-demo/blob/3afdc2cc67b77aef8d04cc801820f2f991bffc16/ai-services.tf#L164",
+   "https://github.com/ripom/hub-spoke_Azure_Demo/blob/95596c614b0318a14c24f6eac51d14484354baca/ml.tf#L175"
+  ],
+  "policy fix no row (microsoft.apimanagement/service/gateway)": [
+   "https://github.com/mzazon/cloud-projects/blob/7b63ce57f310642ed4a9f040787d51450600abb6/azure/secure-multi-tenant-identity-isolation/code/terraform/main.tf#L196"
+  ],
+  "policy fix no row (microsoft.dbformysql/flexibleservers/mysqlServer)": [
+   "https://github.com/ewoh7nix/dci-central/blob/e888801a8a3789e540d064b30f4ef8d6f112146d/terraform/modules/azure_mysql/main.tf#L118"
+  ],
+  "policy fix no row (microsoft.dbforpostgresql/flexibleservers/postgresqlServer)": [
+   "https://github.com/bridgecrewio/checkov/blob/375ed1dc5ea2cf679e6fa60fd4777d62d18ca1cf/tests/terraform/graph/checks/resources/AzurePostgreSQLFlexibleServerConfigPrivEndpt/main.tf#L34",
+   "https://github.com/kshitijdshah99/Cloud-Automation-using-Terraform-Ansible/blob/9d74edb353651beb3bc6ab10d8388d72ff0012a4/Terraform Postgre DB and Private end-point/main_public_postgredb.tf#L37",
+   "https://github.com/lazalajochy/terraform-azure-practice/blob/a51bf1cfc340047123504b8c948f2a1305f02145/app-container+private-db-conn/privateendpoint.tf#L1"
+  ],
+  "policy fix no row (microsoft.dbforpostgresql/servers/postgresqlServer)": [
+   "https://github.com/ConnorOKane-Kainos/WebApp/blob/e2e84feda7095f3d4a182fe420858140115fbe32/privateendpoint.tf#L6",
+   "https://github.com/FilBot3/tf_coder_in_aks/blob/5156a70d593a98bb1ca3720b20f4433c8844598c/tf-aks-agic/main.tf#L228",
+   "https://github.com/FilBot3/tf_coder_in_aks/blob/5156a70d593a98bb1ca3720b20f4433c8844598c/tf-aks-nginx/main.tf#L228",
+   "https://github.com/oliverhernandezmoreno/SourcesOH/blob/5d9ca5ab1caceafd4d11207139c9e56210156ef8/tranque_v1.8.4_source/config/azure-stacks/FCH/tranque/terraform/deploy/RESOURCES-DB.tf#L38",
+   "https://github.com/oliverhernandezmoreno/SourcesOH/blob/5d9ca5ab1caceafd4d11207139c9e56210156ef8/tranque_v1.8.4_source/config/azure-stacks/INRIA/tranque/terraform/deploy/RESOURCES-DB.tf#L38"
+  ],
+  "policy fix no row (microsoft.sql/servers/SqlServer)": [
+   "https://github.com/Nellyo18/azure-secure-web-app/blob/9b7cef30e857399f50c22cc69005b9655aba1c53/infra/terraform/sql.tf#L42",
+   "https://github.com/orafaelferreiraa/tf-app-gateway-baseline-private-endpoint/blob/4c82a52b64e902fd63bb679c5740de17e9792dc0/main.tf#L1560"
+  ],
+  "policy fix no row (microsoft.sql/servers/sqlServer)": [
+   "https://github.com/Abhiramikannan/Azure/blob/aab66f9d46c9dc6087877eb8f74341ebc05c7309/myproject/main.tf#L61",
+   "https://github.com/AsteriusIT/groundplan/blob/9a7fdf371299e526689f0bdda3c29bbde978e7e1/examples/terraform/azure-policy-clean/data.tf#L69",
+   "https://github.com/BlessedXd/test1/blob/f3b4b048d788b23a4c5a070e42879018cf668c7f/main.tf#L137",
+   "https://github.com/Dmoayad/terraform-project3/blob/ef3b00be0d994ed4281ad14a5eac6ac56fa7f659/terraform/Azurerm/azurerm_private_endpoint/main.tf#L1",
+   "https://github.com/GeraldFigueroa/terraform/blob/6aecedfed828c6f860e4f116a615bc312ee41feb/db.tf#L23"
+  ],
+  "policy fix wrong (microsoft.cognitiveservices/accounts/account)": [
+   "https://github.com/AI-GBB-HLS-IP/agentic-ai-enterprise-blueprint/blob/5913ee6a2d60cd3cfaa1abdcc356e70f5faba833/infra/modules/foundry/private-endpoint.bicep#L47",
+   "https://github.com/alexandreweiss/aviatrix-shared/blob/5b20f76c651b60aaf9e107815d21757e3cd4c7c6/openai-lab/ai.tf#L138",
+   "https://github.com/proximaintel/salesforce-data-cloud-foundation/blob/5d8a2f221111d8f920f97092c8027a86a3e96161/terraform/networking.tf#L48"
+  ],
+  "warning:missing-zone": [
+   "https://github.com/0ht/meeting-minutes-agent/blob/0855d3a2946001e18e2b9b73be03f429fadffe07/infra/modules/ai_services/main.tf#L106",
+   "https://github.com/Azure-Samples/azuresandbox/blob/a57c7d131e81adc554411c74f4c207037e2f55de/extras/configurations/rg-devops-iac/network.tf#L257",
+   "https://github.com/LearningGallery/Azure-DevSecOps-Platform/blob/c5aee1b8ea3f6a66f97683ab5aa36624ca29cb22/modules/monitor/main.tf#L101",
+   "https://github.com/Ricky-G/azure-scenario-hub/blob/245197d90f36d71b7da168113ca1b61b48f0c31f/src/azure-integration-services-load-test/bicep/main.bicep#L381",
+   "https://github.com/eggboy/azure-IaC-avm/blob/a2d696fbf79e4218efdda0f791db3f3bf8c08523/aro-terraform/services.tf#L107"
+  ]
+ }
+}

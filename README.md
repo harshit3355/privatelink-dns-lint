@@ -63,7 +63,8 @@ main.tf:207 azurerm_private_endpoint.file: sthubspoke01.file.core.windows.net fr
 | `no-zone-group` | error | nothing registers the endpoint's A record (unless a hand-written record in a linked zone does) |
 | `not-linked` | error | the zone isn't linked to the VNet that resolves it |
 | `duplicate-zone` | error | another zone with the same name is linked to the resolving VNet, so the record is shadowed |
-| `unchecked` | note | something needed is outside the configuration or unknown; the tool says what instead of guessing |
+| `unused-zone` | info | the zone group also holds a zone where none of the service's names live; harmless |
+| `unchecked` | note | something needed is unknown or defined elsewhere (an input with no default, a zone, link or record in another stack, DNS servers that aren't spelled out, a sovereign cloud); the tool says what instead of guessing |
 
 ## How it works
 
@@ -76,23 +77,72 @@ main.tf:207 azurerm_private_endpoint.file: sthubspoke01.file.core.windows.net fr
 
 `go test ./...` (about a minute) checks:
 
-- **fixtures** reproducing each report plus hub-and-spoke cases, in Terraform and Bicep: exact findings at exact `file:line`, and the CoreDNS result of every name as written and fixed;
+- **fixtures** reproducing each report, hub-and-spoke cases and every reader bug the source reviews below found, in Terraform and Bicep: exact findings at exact `file:line`, and the CoreDNS result of every name as written and fixed;
 - **every row of the zone table** four ways (correct, no zone group, wrong zone, unlinked): the checks find exactly the planted problem and CoreDNS proves all 121 names;
 - **the scanner** on modules, `for_each` keys, AVM inputs and Bicep modules, and the hub-and-spoke resolver.
 
 CI runs the same with the Bicep CLI installed, pinned by SHA-256.
 
-<!-- RESULTS -->
+## Results on public code
+
+**Corpus.** A GitHub code search on 2026-12-04 for `azurerm_private_endpoint` in `.tf` files and `Microsoft.Network/privateEndpoints` in `.bicep` files found 8,491 units: a Terraform directory or a Bicep file. That count is a lower bound, because one of the size ranges the search was split into hit GitHub's 1,000-result cap. The benchmark uses a uniform sample: the 3,000 units with the smallest hash of repository, directory, kind and commit. 2,998 of them could be fetched, from 2,291 repositories. Each one is pinned to a commit and blob SHA in `corpus/manifest.jsonl`, and `corpus/fetch.py` downloads the same bytes again.
+
+Of those units, 2,771 were read directly and 37 through a caller in the same repository. 190 failed: 159 Bicep files that don't compile on their own (most often because they load a file the corpus doesn't fetch, BCP091) and 31 Terraform directories that don't parse.
+
+**What the tool reported.** The corpus has 4,205 endpoints in 1,831 repositories: 2,531 in Terraform and 1,674 in Bicep.
+
+| verdict | endpoints |
+|---|---|
+| flagged (an error or a warning) | 385: `no-zone-group` 322, `wrong-zone` 30, `not-linked` 17, `missing-zone` 15, `duplicate-zone` 1 |
+| pass | 477 |
+| can't tell (`unchecked`) | 3,343 |
+
+Most of the "can't tell" endpoints sit in reusable modules. 2,714 take their subnet (2,595), target (1,678) or zone group (1,689) from inputs that have no default, data sources or remote state. The other 629 depend on something outside the configuration, such as a zone defined in another stack or DNS servers that aren't spelled out. Pointing the tool at the root module that calls a module resolves its inputs.
+
+**Proof.** CoreDNS looked up 754 names for the 623 endpoints that the checks could fully decide. Those endpoints are in 313 repositories. The checks and CoreDNS agree on every one:
+
+- **151 broken**, in 85 repositories. As written, 174 of their names fail: 149 resolve to the public address and 25 get NXDOMAIN. By rule: `no-zone-group` 120, `not-linked` 17, `wrong-zone` 8, `missing-zone` 5, `duplicate-zone` 1.
+- **472 ok.**
+- With the suggested fix applied, all 754 names resolve privately.
+
+Agreement is expected, because the proof runs on the same model the checks read. What the proof adds is evidence that the DNS reasoning holds: links, shadowing, fallback, and NXDOMAIN versus public. It also caught one incomplete fix. A configuration had linked a private zone named `redis.cache.windows.net`, the public zone's own name. Putting the right zone in the zone group still left every Redis name on NXDOMAIN, so the `wrong-zone` fix now also says to delete that zone ([testdata/public-zone-name](testdata/public-zone-name)).
+
+234 flagged endpoints weren't proved: 150 because their subnet comes from an input, and the rest because of loops, or a VNet or DNS servers the configuration doesn't spell out. The finding itself doesn't need the VNet, but the proof does.
+
+**Source review.** A misread of the source fools the checks and the proof alike, so samples of findings were also reviewed against the original code, independently of the tool's reader. Each round had two separate reviews. All verdicts are in [bench/review.jsonl](bench/review.jsonl).
+
+- **Round 1** had 44 endpoints, before any fixes. All 8 passes were correct. Of the 36 flagged endpoints:
+  - 15 were correct;
+  - 4 had a real defect in the code that the repository handles elsewhere (a policy or another stack);
+  - 16 were wrong: 9 azurerm 5.x links that name the zone by ID, 3 Azure Government zones, 2 hand-written records with apply-time IPs that the reader dropped, and 2 modules judged on an input's empty default;
+  - 1 was unclear.
+
+  Each wrong one became a fixture and a fix.
+- **Round 2** had 30 new flagged endpoints, drawn after those fixes and stratified by rule. 24 were correct. Weighted by how often each rule fires, about 83% of flagged endpoints are real defects as written (the 95% interval on 30 items is roughly 63% to 90%). Of the 6 wrong:
+  - 5 came from reader bugs, now fixed with fixtures: two Bicep endpoints whose unknown names collided, a literal VNet ID, a record in another stack's zone, and Static Web Apps' alternative zones;
+  - 1 is the consumer-VNet limit below.
+
+  Also, 8 of the 24 correct findings are in test fixtures or sample inputs for other tools rather than deployed infrastructure. The estimate was measured on the run before the round 2 fixes; the counts above are from after them.
+
+**Against the honest baseline.** The baseline is the landing-zone `Deploy-Private-DNS-Zones` policy set, applied statically: for each endpoint, which zone would the policy put in its zone group?
+
+- **Proved-broken endpoints that have a zone group (31).** The policy view flags 10, passes 18 and has no row for 3. The 18 it passes are 15 `not-linked`, 2 missing a second zone and 1 duplicate zone: a zone-group policy can't see links or shadowing.
+- **Proved-ok endpoints (472).** It would flag 21: 20 Foundry or Azure OpenAI accounts, because the policy knows only the `cognitiveservices` zone, plus 1 container registry.
+- **Proved-broken endpoints with no zone group (120).** Deployed, the policy would add the right zone for 91 and a wrong one for 3 (Foundry accounts). It has no row for 26: SQL Database 14, PostgreSQL 10, MySQL 1 and API Management 1.
+
+The policy also acts after deployment in a live subscription, which a static check can't do. As a pre-deployment check, its own zone table misses links, shadowing and several common services.
+
+**Reproduce.** Run `python corpus/fetch.py download` (needs an authenticated `gh`), then `privatelink-dns-lint bench corpus/manifest.jsonl corpus/raw baseline/alz.json bench`. It needs the Bicep CLI on `PATH`, and a full run takes about 25 minutes on a laptop. It writes `results.jsonl` (one line per endpoint), `summary.json` and `summary.md`, and `problems.tsv` (units that couldn't be read).
 
 ## Limits
 
 - **The table is shared.** The checks and the simulated public DNS both come from Microsoft's table. If the table is wrong, both are wrong together. The simulation still independently proves the consequences of the configuration: links, record placement, shadowing, NXDOMAIN versus public.
-- **Some names aren't known before deployment.** Names built from IDs (Backup vaults, Container Apps environments) use stand-ins; zones with `{subzone}`, `{dnsPrefix}` or `{partitionId}` are matched but not proved.
-- **The consumer is assumed to be in the endpoint's VNet.** Clients in other VNets, on-premises forwarders and DNS forwarding rulesets are not modelled.
-- **Terraform is read from source, not from a plan.** A plan needs an authenticated provider; source doesn't. Values that only exist at apply time, or come from data sources and remote state, show up as `unchecked`.
-- **Modules on their own have unknown inputs.** A module directory is read through its callers when they are in the same tree; on its own, its variables only have their defaults.
-- **Bicep registry modules** need network access for `bicep restore`; without it those files are skipped and reported.
-- **Commercial cloud only.** Sovereign-cloud zone names are not in the table.
+- **Some names aren't known before deployment.** Names built from IDs (Backup vaults, Container Apps environments) or only known after apply (a random suffix) use stand-ins; zones with `{subzone}`, `{dnsPrefix}` or `{partitionId}` are matched but not proved.
+- **The consumer is assumed to be in the endpoint's VNet** (or the VNet its DNS server is in). Clients in other VNets, on-premises forwarders, DNS forwarding rulesets, NIC-level DNS servers and a firewall's DNS proxy are not modelled. A zone linked only to a peered client VNet is reported `not-linked` even when that is intended (one of the 30 findings in the second source review).
+- **Terraform is read from source, not from a plan.** A plan needs an authenticated provider; source doesn't. Values that only exist at apply time, or come from data sources and remote state, show up as `unchecked`. A hand-written A record whose value is only known at apply time is assumed to hold the endpoint's private IP.
+- **Modules on their own have unknown inputs.** A module directory is read through its callers when they are in the same tree; on its own, its variables only have their defaults. A zone group that an input switches on or off is `unchecked` only when the input is used directly; provider aliases passed into modules are not followed.
+- **Bicep registry modules** need network access for `bicep restore`; without it those files are skipped and reported. A `.bicep` file is read only if it, or a local module it calls, declares a private endpoint, so endpoints created inside registry modules are missed.
+- **Commercial cloud only.** Configurations for Azure Government or Azure in China are reported `unchecked`.
 
 ## Licences
 
