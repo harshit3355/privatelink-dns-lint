@@ -775,9 +775,13 @@ func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 				// ponytail: assumed private; a public IP here would be wrongly proved private.
 				ips = []string{applyTimeIP}
 			}
-			zs, _ := zonesOf(b, "zone_name")
+			rec := Record{Name: strings.ToLower(get(b, "name")), IPs: ips, Loc: b.loc}
+			zs, known := zonesOf(b, "zone_name")
+			if !known || len(zs) == 0 {
+				m.StrayRecords = append(m.StrayRecords, StrayRecord{strings.ToLower(get(b, "zone_name")), rec})
+			}
 			for _, z := range zs {
-				z.Records = append(z.Records, Record{Name: strings.ToLower(get(b, "name")), IPs: ips, Loc: b.loc})
+				z.Records = append(z.Records, rec)
 			}
 		}
 	}

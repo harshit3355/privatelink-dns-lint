@@ -105,7 +105,7 @@ func build(m *Model, fixed bool) *world {
 		}
 		zones[k] = &simZone{name: z.Name, records: map[string]string{}}
 		for _, r := range z.Records {
-			if len(r.IPs) > 0 {
+			if len(r.IPs) > 0 && r.Name != "" {
 				zones[k].records[r.Name] = "A " + r.IPs[0]
 			}
 		}
@@ -327,8 +327,8 @@ func Prove(m *Model) ([]Proof, error) {
 		if n.err != nil || !n.provable() || n.vnet == "" || n.dnsErr != nil || len(e.Unresolved) > 0 || slices.ContainsFunc(e.ZoneIDs, func(k string) bool {
 			z := m.Zones[k]
 			return z == nil || z.External || z.Name == ""
-		}) {
-			continue
+		}) || slices.ContainsFunc(checkEndpoint(m, e), func(f Finding) bool { return f.Rule == "unchecked" }) {
+			continue // only endpoints the checks can decide are proved
 		}
 		for _, h := range slices.Concat(n.hosts, n.extra) {
 			jobs = append(jobs, job{e, n.vnet, n.dns, h})

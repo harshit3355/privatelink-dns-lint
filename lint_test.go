@@ -52,6 +52,10 @@ func TestFixtures(t *testing.T) {
 		{"cross-subscription", []string{"duplicate-zone@main.tf:114", "unused-zone@main.tf:133"}, []string{"nxdomain", "private"}, []string{"private", "private"}},
 		{"zone-ids", []string{"unchecked@main.tf:106"}, []string{"private", "private"}, []string{"private", "private"}},
 		{"usgov", []string{"unchecked@main.tf:43"}, nil, nil},
+		{"acr-records", []string{"no-zone-group@main.tf:64", "unchecked@main.tf:86", "unchecked@main.tf:116"}, []string{"private", "nxdomain"}, []string{"private", "private"}},
+		{"static-site", nil, nil, nil},
+		{"bicep-unknown-names", []string{"unchecked@main.bicep:40", "unchecked@main.bicep:61"}, nil, nil},
+		{"bicep-vnet-id", []string{"unchecked@main.bicep:34"}, nil, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.dir, func(t *testing.T) {

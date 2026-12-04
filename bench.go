@@ -127,6 +127,9 @@ func bench(manifest, raw, baseline, outDir string) error {
 		wg.Go(func() {
 			for i := range work {
 				parsed[i] = readUnit(&units[i], root(&units[i]), called)
+				for j, pr := range parsed[i].problems { // paths relative to the repository
+					parsed[i].problems[j] = strings.ReplaceAll(pr, root(&units[i])+string(filepath.Separator), "")
+				}
 				if i%200 == 0 {
 					fmt.Fprintf(os.Stderr, "bench: reading unit %d\n", i)
 				}
@@ -157,6 +160,7 @@ func bench(manifest, raw, baseline, outDir string) error {
 			proofs, err := Prove(m)
 			if err != nil {
 				s.count("problems", "coredns", 1)
+				s.problems = append(s.problems, u.Repo+"\t"+u.Dir+"\tcoredns: "+err.Error())
 			}
 			for _, e := range m.Endpoints {
 				r := score(u, m, e, proofs, &alz)

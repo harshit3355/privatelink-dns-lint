@@ -115,13 +115,38 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 		return []Finding{f("unchecked", "note", loc, "can't work out the zone group's zone IDs, or whether it has one (it depends on an input)", "")}
 	}
 	if !e.HasZoneGroup {
-		for i, z := range n.Zones {
+		// Every name the proof looks up, sub-names (ACR's <region>.data) included: their
+		// records live in the parent zone.
+		for _, h := range slices.Concat(n.hosts, n.extra) {
+			z := h.zone
+			for _, rz := range n.Zones {
+				if strings.HasSuffix(h.fqdn, "."+rz) {
+					z = rz
+				}
+			}
+			label := strings.TrimSuffix(h.fqdn, "."+z)
 			zs := m.ZoneSeenBy(n.dns, z)
-			if zs != nil && zs.hasRecord(n.hosts[i].label) {
+			if zs != nil && zs.hasRecord(label) {
 				continue // a hand-written A record in a linked zone does the job
 			}
-			if n.dnsErr != nil && slices.ContainsFunc(slices.Collect(maps.Values(m.Zones)), func(o *Zone) bool { return o.Name == z && o.hasRecord(n.hosts[i].label) }) {
-				out = append(out, f("unchecked", "note", e.Loc, "a hand-written record exists in "+z+", but "+n.dnsErr.Error()+", so it can't be checked", ""))
+			covers := func(o *Zone) bool { return o.Name == z && (o.hasRecord(label) || o.hasRecord("")) }
+			maybe := slices.ContainsFunc(slices.Collect(maps.Values(m.Zones)), covers)
+			elsewhere := slices.ContainsFunc(m.StrayRecords, func(r StrayRecord) bool {
+				return (r.Zone == "" || r.Zone == z) && (r.Name == "" || r.Name == label)
+			}) || slices.ContainsFunc(slices.Collect(maps.Values(m.Zones)), func(o *Zone) bool { return o.External && covers(o) })
+			why := ""
+			switch {
+			case maybe && n.dnsErr != nil:
+				why = n.dnsErr.Error()
+			case maybe && n.dns == "":
+				why = "the endpoint's VNet can't be worked out"
+			case zs != nil && zs.hasRecord(""):
+				why = "the record's name can't be worked out"
+			case elsewhere:
+				why = "the record's zone isn't defined in this configuration, so its links can't be checked"
+			}
+			if why != "" {
+				out = append(out, f("unchecked", "note", e.Loc, "a hand-written record in "+z+" may cover "+h.public+", but "+why, ""))
 				continue
 			}
 			result := "it resolves to the public address"
@@ -132,7 +157,7 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 				result = "the linked zone has no record for it: NXDOMAIN"
 			}
 			out = append(out, f("no-zone-group", "error", e.Loc,
-				fmt.Sprintf("no private DNS zone group, so nothing registers %s in %s; from %s %s", n.hosts[i].public, z, where, result),
+				fmt.Sprintf("no private DNS zone group, so nothing registers %s in %s; from %s %s", h.public, z, where, result),
 				fmt.Sprintf("add a private_dns_zone_group with the %s zone, linked to %s", z, where)))
 		}
 		return out
@@ -148,29 +173,31 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 	for _, name := range names {
 		switch {
 		case n.Allows(name):
-		case len(missing(n.Zones, names)) == 0: // every required zone is there too
+		case n.complete(names): // every required zone is there too
 			out = append(out, f("unused-zone", "info", e.ZoneGroupLoc,
 				fmt.Sprintf("zone group also uses %s, where no %s (%s) name lives, so nothing is registered there", name, n.Svc.Service, e.Subresources[0]),
 				"remove "+name+" from the zone group"))
 		default:
 			out = append(out, f("wrong-zone", "error", e.ZoneGroupLoc,
-				fmt.Sprintf("zone group uses %s, but %s (%s) names live under %s, so nothing is registered there", name, n.Svc.Service, e.Subresources[0], strings.Join(n.Zones, ", ")),
-				fmt.Sprintf("use %s instead of %s", strings.Join(missing(n.Zones, names), ", "), name)))
+				fmt.Sprintf("zone group uses %s, but %s (%s) names live under %s, so nothing is registered there", name, n.Svc.Service, e.Subresources[0], n.list(n.Zones)),
+				fmt.Sprintf("use %s instead of %s", n.list(missing(n.Zones, names)), name)))
 		}
 	}
 	wrong := slices.ContainsFunc(out, func(f Finding) bool { return f.Rule == "wrong-zone" }) // it already says which zone to use
 	for i, z := range n.Zones {
 		if len(missing([]string{z}, names)) > 0 {
-			if wrong {
+			if wrong || n.OneOf && (i > 0 || n.complete(names)) {
 				continue
 			}
-			sev := "error"
-			if len(missing(n.Zones, names)) < len(n.Zones) {
+			sev, want := "error", z
+			if n.OneOf {
+				want = n.list(n.Zones)
+			} else if len(missing(n.Zones, names)) < len(n.Zones) {
 				sev = "warning" // multi-zone services: only the endpoints the workload uses must resolve
 			}
 			out = append(out, f("missing-zone", sev, e.ZoneGroupLoc,
-				fmt.Sprintf("zone group has no %s zone, so %s resolves to the public address", z, n.hosts[i].public),
-				"add "+z+" to the zone group"))
+				fmt.Sprintf("zone group has no %s zone, so %s resolves to the public address", want, n.hosts[i].public),
+				"add "+want+" to the zone group"))
 			continue
 		}
 		for _, id := range e.ZoneIDs {

@@ -25,7 +25,16 @@ type Model struct {
 	// VagueLinks are VNet links whose zone or VNet couldn't be worked out: any zone might be
 	// linked anywhere, so link checks are left unchecked.
 	VagueLinks []Loc
-	Cloud      string // "usgovernment", "china": the zone table covers the commercial cloud only
+	// StrayRecords are hand-written A records in zones this configuration doesn't define (another
+	// stack's, or a name it can't work out), so their links are unknown.
+	StrayRecords []StrayRecord
+	Cloud        string // "usgovernment", "china": the zone table covers the commercial cloud only
+}
+
+// StrayRecord is an A record whose zone isn't in the model; Zone and Name are "" when unknown.
+type StrayRecord struct {
+	Zone string
+	Record
 }
 
 // Endpoint is one private endpoint (one private service connection).

@@ -68,6 +68,20 @@ type Need struct {
 	Zones    []string // the zone group must contain each of these
 	Optional []string // it may also contain these
 	Subnames []string // names inside a required zone that get their own record (scm., <region>.data.)
+	OneOf    bool     // any one of Zones will do: a static site's zone depends on its partition, set at creation
+}
+
+// complete reports whether a zone group with these zones has every zone it needs.
+func (n Need) complete(names []string) bool {
+	m := len(missing(n.Zones, names))
+	return m == 0 || n.OneOf && m < len(n.Zones)
+}
+
+func (n Need) list(zones []string) string {
+	if n.OneOf {
+		return strings.Join(zones, " or ")
+	}
+	return strings.Join(zones, ", ")
 }
 
 // Required returns what an endpoint to (typ, sub) needs, with {regionName} and {regionCode}
@@ -77,7 +91,7 @@ func Required(typ, sub, region, flavor string) (Need, error) {
 	if err != nil {
 		return Need{Svc: s}, err
 	}
-	n := Need{Svc: s}
+	n := Need{Svc: s, OneOf: s.Type == "microsoft.web/staticsites"}
 	kinds, isFoundry := foundryKinds[flavor]
 	for _, z := range zones {
 		parent := slices.ContainsFunc(zones, func(p string) bool { return strings.HasSuffix(z, "."+p) })

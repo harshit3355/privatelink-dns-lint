@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -341,6 +342,18 @@ func (e *ev) deploy(raw map[string]any, a *armResource, sym string, mod *bicepMo
 		e.outputs[strings.ToLower(sym)] = outs
 	}
 	return inner
+}
+
+// maybeSameID reports whether two different lowercased resource IDs could name the same resource:
+// same provider path, and where the scopes differ, one is the deployment's own unknown one.
+func maybeSameID(a, b string) bool {
+	pa, pb := strings.Split(a, "/"), strings.Split(b, "/")
+	if a == b || len(pa) < 7 || len(pb) < 7 || pa[1] != "subscriptions" || pb[1] != "subscriptions" ||
+		pa[3] != "resourcegroups" || pb[3] != "resourcegroups" || !slices.Equal(pa[5:], pb[5:]) {
+		return false
+	}
+	same := func(x, y, placeholder string) bool { return x == y || x == placeholder || y == placeholder }
+	return same(pa[2], pb[2], subID) && same(pa[4], pb[4], "rg")
 }
 
 func armIDOf(rg, typ, name string) string {
@@ -1136,12 +1149,16 @@ func buildARM(res []*armResource) *Model {
 	for _, r := range res {
 		z := m.Zones[parent(r.id)]
 		switch {
+		case z == nil && r.typ == "microsoft.network/privatednszones/a": // an `existing` zone, or one whose name is unknown
+			zone, label, _ := strings.Cut(r.name, "/")
+			m.StrayRecords = append(m.StrayRecords, StrayRecord{strings.ToLower(strings.Trim(zone, "?")),
+				Record{Name: strings.ToLower(strings.Trim(label, "?")), IPs: []string{applyTimeIP}, Loc: r.loc}})
 		case z == nil:
 		case r.typ == "microsoft.network/privatednszones/virtualnetworklinks":
 			z.Links = append(z.Links, Link{VNet: vnetKey(key(get(r.body, "properties", "virtualNetwork", "id"))), Loc: r.loc,
 				Fallback: strings.EqualFold(s(get(r.body, "properties", "resolutionPolicy")), "NxDomainRedirect")})
 		case r.typ == "microsoft.network/privatednszones/a":
-			rec := Record{Name: strings.ToLower(last(r.name)), Loc: r.loc}
+			rec := Record{Name: strings.ToLower(strings.Trim(last(r.name), "?")), Loc: r.loc}
 			if l, ok := get(r.body, "properties", "aRecords").([]any); ok {
 				for _, a := range l {
 					rec.IPs = append(rec.IPs, s(get(a, "ipv4Address")))
@@ -1151,6 +1168,10 @@ func buildARM(res []*armResource) *Model {
 		}
 	}
 	byID := map[string]*Endpoint{}
+	ids := map[string]int{}
+	for _, r := range res {
+		ids[r.id]++
+	}
 	for _, r := range res {
 		if r.typ != "microsoft.network/privateendpoints" {
 			continue
@@ -1158,6 +1179,9 @@ func buildARM(res []*armResource) *Model {
 		e := &Endpoint{Loc: r.loc, Name: r.name}
 		if r.vague {
 			e.Unresolved = append(e.Unresolved, "for_each/count")
+		}
+		if ids[r.id] > 1 { // names that can't be worked out: which zone group is whose is unknown
+			e.Unresolved = append(e.Unresolved, "private_dns_zone_ids")
 		}
 		if e.Subnet = key(get(r.body, "properties", "subnet", "id")); e.Subnet == "" {
 			e.Unresolved = append(e.Unresolved, "subnet")
@@ -1189,7 +1213,20 @@ func buildARM(res []*armResource) *Model {
 			}
 		}
 		m.Endpoints = append(m.Endpoints, e)
-		byID[r.id] = e
+		if ids[r.id] == 1 {
+			byID[r.id] = e
+		}
+	}
+	// The deployment's own subscription and resource group aren't known, so an ID built from them
+	// (resourceId('...', vnetName)) may or may not name the same VNet as a literal ID with the same
+	// name: links that depend on it can't be judged.
+	vnets := slices.Collect(maps.Values(m.Subnets))
+	for _, k := range sortedKeys(m.Zones) {
+		for _, l := range m.Zones[k].Links {
+			if !slices.Contains(vnets, l.VNet) && slices.ContainsFunc(vnets, func(v string) bool { return maybeSameID(v, l.VNet) }) {
+				m.VagueLinks = append(m.VagueLinks, l.Loc)
+			}
+		}
 	}
 	for _, r := range res {
 		e := byID[parent(r.id)]
