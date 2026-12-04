@@ -178,9 +178,12 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 				fmt.Sprintf("zone group also uses %s, where no %s (%s) name lives, so nothing is registered there", name, n.Svc.Service, e.Subresources[0]),
 				"remove "+name+" from the zone group"))
 		default:
+			fix := fmt.Sprintf("use %s instead of %s", n.list(missing(n.Zones, names)), name)
+			if slices.ContainsFunc(n.hosts, func(h host) bool { return strings.HasSuffix(h.public, "."+name) }) {
+				fix += ", and delete " + name + ": a private zone named like the public one answers for every name in it, so they get NXDOMAIN"
+			}
 			out = append(out, f("wrong-zone", "error", e.ZoneGroupLoc,
-				fmt.Sprintf("zone group uses %s, but %s (%s) names live under %s, so nothing is registered there", name, n.Svc.Service, e.Subresources[0], n.list(n.Zones)),
-				fmt.Sprintf("use %s instead of %s", n.list(missing(n.Zones, names)), name)))
+				fmt.Sprintf("zone group uses %s, but %s (%s) names live under %s, so nothing is registered there", name, n.Svc.Service, e.Subresources[0], n.list(n.Zones)), fix))
 		}
 	}
 	wrong := slices.ContainsFunc(out, func(f Finding) bool { return f.Rule == "wrong-zone" }) // it already says which zone to use

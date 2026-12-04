@@ -56,6 +56,7 @@ func TestFixtures(t *testing.T) {
 		{"static-site", nil, nil, nil},
 		{"bicep-unknown-names", []string{"unchecked@main.bicep:40", "unchecked@main.bicep:61"}, nil, nil},
 		{"bicep-vnet-id", []string{"unchecked@main.bicep:34"}, nil, nil},
+		{"public-zone-name", []string{"wrong-zone@main.tf:56"}, []string{"nxdomain"}, []string{"private"}},
 	}
 	for _, c := range cases {
 		t.Run(c.dir, func(t *testing.T) {

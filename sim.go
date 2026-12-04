@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"maps"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -36,6 +38,29 @@ type host struct {
 	fqdn   string // privatelink name it CNAMEs to, e.g. kv1.privatelink.vaultcore.azure.net
 	label  string // record name in the private zone, e.g. kv1
 	zone   string // the private zone
+}
+
+// dnsName matches names CoreDNS can load. A zone name with a typo (a space, an empty label)
+// isn't one, and the endpoints using it aren't proved.
+var dnsName = regexp.MustCompile(`^[a-z0-9_-]+(\.[a-z0-9_-]+)*$`)
+
+var notDNS = regexp.MustCompile(`[^a-z0-9_.-]`)
+
+// safe turns a stand-in for a name only known after apply ("cosmos-tf:random_pet.x") into one
+// CoreDNS can load. The simulation applies it to every record and host name it writes or looks up.
+func safe(name string) string { return notDNS.ReplaceAllString(name, "-") }
+
+// simHosts are an endpoint's names as the simulation uses them; ok is false when one can't be
+// loaded at all (an empty label, from a region or name that isn't known).
+func simHosts(n need) (hs []host, ok bool) {
+	for _, h := range slices.Concat(n.hosts, n.extra) {
+		h.public, h.fqdn, h.label = safe(h.public), safe(h.fqdn), safe(h.label)
+		hs = append(hs, h)
+		if !dnsName.MatchString(h.public) || !dnsName.MatchString(h.fqdn) {
+			return nil, false
+		}
+	}
+	return hs, true
 }
 
 // hostFor builds the names for a target under one zone. Most services use <name>.<zone>;
@@ -100,13 +125,13 @@ func build(m *Model, fixed bool) *world {
 	zones := map[string]*simZone{} // zone key -> contents
 	links := map[string][]string{} // zone key -> VNets
 	for k, z := range m.Zones {
-		if z.Name == "" {
-			continue // unresolved name: the endpoints using it aren't proved
+		if !dnsName.MatchString(z.Name) {
+			continue // unresolved or invalid name: the endpoints using it aren't proved
 		}
 		zones[k] = &simZone{name: z.Name, records: map[string]string{}}
 		for _, r := range z.Records {
-			if len(r.IPs) > 0 && r.Name != "" {
-				zones[k].records[r.Name] = "A " + r.IPs[0]
+			if ip, err := netip.ParseAddr(r.IPs[0]); err == nil && ip.Is4() && dnsName.MatchString(safe(r.Name)) {
+				zones[k].records[safe(r.Name)] = "A " + r.IPs[0]
 			}
 		}
 		for _, l := range z.Links {
@@ -122,14 +147,14 @@ func build(m *Model, fixed bool) *world {
 	}
 	for i, e := range m.Endpoints {
 		n := needs(m, e)
-		if n.err != nil || !n.provable() || n.dns == "" || n.dnsErr != nil {
+		hosts, ok := simHosts(n)
+		if n.err != nil || !n.provable() || n.dns == "" || n.dnsErr != nil || !ok {
 			continue
 		}
 		if _, ok := w.vnets[n.dns]; !ok {
 			w.vnets[n.dns] = nil // a VNet with no linked zone still gets its own resolver
 		}
 		ip := fmt.Sprintf("10.250.%d.%d", i/250, i%250+4)
-		hosts := slices.Concat(n.hosts, n.extra)
 		for j, h := range hosts {
 			origin := strings.TrimPrefix(h.public, h.label+".")
 			pub(origin, h.label, "CNAME "+h.fqdn+".")
@@ -137,6 +162,11 @@ func build(m *Model, fixed bool) *world {
 		}
 		ids := e.ZoneIDs
 		if fixed {
+			for _, k := range ids { // the fix deletes a zone named like the public one (see wrong-zone)
+				if z := zones[k]; z != nil && !n.Allows(z.name) && slices.ContainsFunc(hosts, func(h host) bool { return strings.HasSuffix(h.public, "."+z.name) }) {
+					delete(links, k)
+				}
+			}
 			ids = nil
 			for _, z := range n.Zones {
 				k := "fix:" + n.dns + ":" + z
@@ -326,11 +356,15 @@ func Prove(m *Model) ([]Proof, error) {
 		n := needs(m, e)
 		if n.err != nil || !n.provable() || n.vnet == "" || n.dnsErr != nil || len(e.Unresolved) > 0 || slices.ContainsFunc(e.ZoneIDs, func(k string) bool {
 			z := m.Zones[k]
-			return z == nil || z.External || z.Name == ""
+			return z == nil || z.External || !dnsName.MatchString(z.Name)
 		}) || slices.ContainsFunc(checkEndpoint(m, e), func(f Finding) bool { return f.Rule == "unchecked" }) {
 			continue // only endpoints the checks can decide are proved
 		}
-		for _, h := range slices.Concat(n.hosts, n.extra) {
+		hosts, ok := simHosts(n)
+		if !ok {
+			continue
+		}
+		for _, h := range hosts {
 			jobs = append(jobs, job{e, n.vnet, n.dns, h})
 		}
 	}
