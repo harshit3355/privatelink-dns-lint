@@ -68,7 +68,7 @@ var tfTargets = map[string]string{
 	"azurerm_digital_twins_instance":                     "microsoft.digitaltwins/digitaltwinsinstances",
 }
 
-var tfFlavor = map[string]string{"azurerm_managed_redis": "managed", "azurerm_redis_enterprise_cluster": "enterprise"}
+var tfFlavor = map[string]string{"azurerm_managed_redis": "managed", "azurerm_redis_enterprise_cluster": "enterprise", "azurerm_ai_services": "aiservices"}
 
 // Azure Verified Modules that create a private endpoint from a private_endpoints input map:
 // ARM type of the module's resource, and the subresource used when an entry doesn't name one.
@@ -640,8 +640,12 @@ func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 	for _, b := range blocks {
 		switch {
 		case b.kind == "resource" && tfTargets[b.typ] != "":
+			flavor := tfFlavor[b.typ]
+			if flavor == "" {
+				flavor = strings.ToLower(get(b, "kind")) // Foundry / Cognitive Services account kind
+			}
 			m.Targets[b.key()] = &Target{Key: b.key(), Type: tfTargets[b.typ], Name: get(b, "name"),
-				Region: get(b, "location"), Flavor: tfFlavor[b.typ], Loc: b.loc}
+				Region: get(b, "location"), Flavor: flavor, Loc: b.loc}
 		case b.typ == "azurerm_private_dns_zone":
 			m.Zones[b.key()] = &Zone{Key: b.key(), Name: strings.ToLower(get(b, "name")), RG: get(b, "resource_group_name"),
 				Loc: b.loc, External: b.kind == "data"}
@@ -655,7 +659,8 @@ func buildTerraform(m *Model, blocks []*tfBlock, avms []*tfAVM) {
 		key := "tf:" + a.addr
 		name, _ := str(a.inputs["name"])
 		loc, _ := str(a.inputs["location"])
-		m.Targets[key] = &Target{Key: key, Type: avmModules[a.call.avm][0], Name: name, Region: loc, Loc: a.call.loc}
+		kind, _ := str(a.inputs["kind"])
+		m.Targets[key] = &Target{Key: key, Type: avmModules[a.call.avm][0], Name: name, Region: loc, Flavor: strings.ToLower(kind), Loc: a.call.loc}
 	}
 	vnetByName := func(name, rg string) string {
 		for _, k := range sortedKeys(m.VNets) {

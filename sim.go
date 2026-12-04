@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coredns/caddy"
@@ -50,7 +51,7 @@ func hostFor(t *Target, zone string) host {
 	case "privatelink.redis.azure.net", "privatelink.redisenterprise.cache.azure.net":
 		label = name + "." + strings.ToLower(strings.ReplaceAll(t.Region, " ", ""))
 	}
-	public := label + "." + strings.TrimPrefix(zone, "privatelink.")
+	public := label + "." + strings.Replace(zone, "privatelink.", "", 1)
 	if zone == "privatelink.vaultcore.azure.net" {
 		public = label + ".vault.azure.net"
 	}
@@ -117,14 +118,15 @@ func build(m *Model, fixed bool) *world {
 	}
 	for i, e := range m.Endpoints {
 		n := needs(m, e)
-		if n.err != nil {
+		if n.err != nil || !n.provable() {
 			continue
 		}
 		if _, ok := w.vnets[n.vnet]; !ok && n.vnet != "" {
 			w.vnets[n.vnet] = nil // a VNet with no linked zone still gets its own resolver
 		}
 		ip := fmt.Sprintf("10.250.%d.%d", i/250, i%250+4)
-		for j, h := range n.hosts {
+		hosts := slices.Concat(n.hosts, n.extra)
+		for j, h := range hosts {
 			origin := strings.TrimPrefix(h.public, h.label+".")
 			pub(origin, h.label, "CNAME "+h.fqdn+".")
 			pub(h.zone, h.label, fmt.Sprintf("A 203.0.113.%d", (i*7+j)%250+1))
@@ -132,7 +134,7 @@ func build(m *Model, fixed bool) *world {
 		ids := e.ZoneIDs
 		if fixed {
 			ids = nil
-			for _, z := range n.zones {
+			for _, z := range n.Zones {
 				k := "fix:" + n.vnet + ":" + z
 				if zs := m.ZoneSeenBy(n.vnet, z); zs != nil {
 					k = zs.Key
@@ -148,7 +150,7 @@ func build(m *Model, fixed bool) *world {
 			if z == nil {
 				continue
 			}
-			for _, h := range n.hosts {
+			for _, h := range hosts {
 				if strings.HasSuffix(h.fqdn, "."+z.name) {
 					z.records[strings.TrimSuffix(h.fqdn, "."+z.name)] = "A " + ip
 				}
@@ -166,13 +168,18 @@ func build(m *Model, fixed bool) *world {
 	return w
 }
 
-func freePort() int {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		panic(err)
+// freePorts returns n distinct free ports, holding each until all are picked so none repeats.
+func freePorts(n int) ([]int, error) {
+	var ports []int
+	for range n {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return nil, err
+		}
+		defer l.Close()
+		ports = append(ports, l.Addr().(*net.TCPAddr).Port)
 	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
+	return ports, nil
 }
 
 func writeZone(dir string, z *simZone) (string, error) {
@@ -191,34 +198,48 @@ func writeZone(dir string, z *simZone) (string, error) {
 }
 
 // serve starts CoreDNS for w and returns each VNet's resolver address and a stop function.
+// Each port is one server block: the file plugin answers for the zones it holds (the longest
+// match wins, NXDOMAIN for names missing from a zone) and hands everything else to forward.
 func (w *world) serve() (map[string]string, func(), error) {
 	dir, err := os.MkdirTemp("", "pdl-sim-")
 	if err != nil {
 		return nil, nil, err
 	}
 	var cf strings.Builder
-	block := func(zone string, port int, body string) {
-		fmt.Fprintf(&cf, "%s:%d {\n  bind 127.0.0.1\n  %s\n}\n", zone, port, body)
-	}
-	pubPort := freePort()
-	for _, o := range slices.Sorted(maps.Keys(w.public)) {
-		f, err := writeZone(dir, w.public[o])
-		if err != nil {
-			return nil, nil, err
-		}
-		block(o, pubPort, "file "+filepath.ToSlash(f))
-	}
-	addrs := map[string]string{}
-	for _, v := range slices.Sorted(maps.Keys(w.vnets)) {
-		port := freePort()
-		addrs[v] = fmt.Sprintf("127.0.0.1:%d", port)
-		block(".", port, fmt.Sprintf("forward . 127.0.0.1:%d", pubPort))
-		for _, z := range w.vnets[v] {
+	server := func(port int, zones []*simZone, forward string) error {
+		var keys, body []string
+		for _, z := range zones {
 			f, err := writeZone(dir, z)
 			if err != nil {
-				return nil, nil, err
+				return err
 			}
-			block(z.name, port, "file "+filepath.ToSlash(f))
+			keys = append(keys, fmt.Sprintf("%s:%d", z.name, port))
+			// reload 0: the periodic reload would outlive the server and the temp dir
+			body = append(body, fmt.Sprintf("file %s %s {\n    reload 0\n  }", filepath.ToSlash(f), z.name))
+		}
+		if forward != "" {
+			keys = append(keys, fmt.Sprintf(".:%d", port))
+			body = append(body, "forward . "+forward)
+		}
+		fmt.Fprintf(&cf, "%s {\n  bind 127.0.0.1\n  %s\n}\n", strings.Join(keys, " "), strings.Join(body, "\n  "))
+		return nil
+	}
+	ports, err := freePorts(1 + len(w.vnets))
+	if err != nil {
+		return nil, nil, err
+	}
+	var public []*simZone
+	for _, o := range slices.Sorted(maps.Keys(w.public)) {
+		public = append(public, w.public[o])
+	}
+	if err := server(ports[0], public, ""); err != nil {
+		return nil, nil, err
+	}
+	addrs := map[string]string{}
+	for i, v := range slices.Sorted(maps.Keys(w.vnets)) {
+		addrs[v] = fmt.Sprintf("127.0.0.1:%d", ports[i+1])
+		if err := server(ports[i+1], w.vnets[v], fmt.Sprintf("127.0.0.1:%d", ports[0])); err != nil {
+			return nil, nil, err
 		}
 	}
 	inst, err := caddy.Start(caddy.CaddyfileInput{Contents: []byte(cf.String()), Filepath: "Corefile", ServerTypeName: "dns"})
@@ -282,15 +303,18 @@ func Prove(m *Model) ([]Proof, error) {
 	var jobs []job
 	for _, e := range m.Endpoints {
 		n := needs(m, e)
-		if n.err != nil || n.vnet == "" || len(e.Unresolved) > 0 || slices.ContainsFunc(e.ZoneIDs, func(k string) bool {
+		if n.err != nil || !n.provable() || n.vnet == "" || len(e.Unresolved) > 0 || slices.ContainsFunc(e.ZoneIDs, func(k string) bool {
 			z := m.Zones[k]
 			return z == nil || z.External || z.Name == ""
 		}) {
 			continue
 		}
-		for _, h := range n.hosts {
+		for _, h := range slices.Concat(n.hosts, n.extra) {
 			jobs = append(jobs, job{e, n.vnet, h})
 		}
+	}
+	if len(jobs) == 0 {
+		return nil, nil
 	}
 	out := make([]Proof, len(jobs))
 	for pass, fixed := range []bool{false, true} {
@@ -298,19 +322,26 @@ func Prove(m *Model) ([]Proof, error) {
 		if err != nil {
 			return nil, err
 		}
+		var wg sync.WaitGroup
+		sem := make(chan struct{}, 16)
 		for i, j := range jobs {
-			res := resolve(addrs[j.vnet], j.h.public)
-			vname := j.vnet
-			if v := m.VNets[j.vnet]; v != nil {
-				vname = v.Name
-			}
-			out[i].Endpoint, out[i].Loc, out[i].Host, out[i].VNet = j.e.Name, j.e.Loc, j.h.public, vname
-			if pass == 0 {
-				out[i].Before = res
-			} else {
-				out[i].After = res
-			}
+			wg.Go(func() {
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				res := resolve(addrs[j.vnet], j.h.public)
+				vname := j.vnet
+				if v := m.VNets[j.vnet]; v != nil {
+					vname = v.Name
+				}
+				out[i].Endpoint, out[i].Loc, out[i].Host, out[i].VNet = j.e.Name, j.e.Loc, j.h.public, vname
+				if pass == 0 {
+					out[i].Before = res
+				} else {
+					out[i].After = res
+				}
+			})
 		}
+		wg.Wait()
 		stop()
 	}
 	return out, nil

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -44,9 +45,78 @@ var flavors = map[string]string{
 
 var placeholder = regexp.MustCompile(`\{[A-Za-z]+\}`)
 
-// Required returns the private DNS zones an endpoint to (typ, sub) needs, with {regionName} and
-// {regionCode} filled in for region. An error says why no answer can be given.
-func Required(typ, sub, region, flavor string) (*Service, []string, error) {
+// optional are zones a row lists that Microsoft's notes make conditional: accepted in a zone
+// group, never required. Keyed "service|zone".
+var optional = map[string]bool{
+	"Azure Event Hubs|privatelink.eventhubs.azure.net":                     true, // note 5: partitioned DNS, rollout-dependent
+	"Azure Service Bus|privatelink.servicebus.azure.net":                   true, // note 5
+	"Azure IoT Hub|privatelink.servicebus.windows.net":                     true, // note 2: built-in Event Hubs-compatible endpoint
+	"Azure Health Data Services|privatelink.dicom.azurehealthcareapis.com": true, // only with the DICOM service
+}
+
+// foundryKinds: a Foundry Tools account answers on the endpoints its kind exposes (note 4).
+// Other known kinds use cognitiveservices.azure.com only; an unknown kind needs the full row.
+var foundryKinds = map[string][]string{
+	"openai":     {"privatelink.openai.azure.com"},
+	"aiservices": {"privatelink.cognitiveservices.azure.com", "privatelink.openai.azure.com", "privatelink.services.ai.azure.com"},
+}
+
+// Need is what an endpoint to one row of the table needs. "*" in a zone stands for one label
+// that is only known after deployment (SQL MI's dnsPrefix, a static site's partition ID).
+type Need struct {
+	Svc      *Service
+	Zones    []string // the zone group must contain each of these
+	Optional []string // it may also contain these
+	Subnames []string // names inside a required zone that get their own record (scm., <region>.data.)
+}
+
+// Required returns what an endpoint to (typ, sub) needs, with {regionName} and {regionCode}
+// filled in for region. An error says why no answer can be given.
+func Required(typ, sub, region, flavor string) (Need, error) {
+	s, zones, err := row(typ, sub, region, flavor)
+	if err != nil {
+		return Need{Svc: s}, err
+	}
+	n := Need{Svc: s}
+	kinds, isFoundry := foundryKinds[flavor]
+	for _, z := range zones {
+		parent := slices.ContainsFunc(zones, func(p string) bool { return strings.HasSuffix(z, "."+p) })
+		switch {
+		case parent && !strings.Contains(z, "*"): // notes 1 and 3: "don't deploy this as an additional zone"
+			n.Subnames = append(n.Subnames, z)
+			n.Optional = append(n.Optional, z)
+		case parent, optional[s.Service+"|"+z]: // AKS {subzone}: an alternative zone
+			n.Optional = append(n.Optional, z)
+		case s.Type == "microsoft.cognitiveservices/accounts" && flavor != "" &&
+			!slices.Contains(kinds, z) && (isFoundry || z != "privatelink.cognitiveservices.azure.com"):
+			n.Optional = append(n.Optional, z)
+		default:
+			n.Zones = append(n.Zones, z)
+		}
+	}
+	return n, nil
+}
+
+// Allows reports whether a zone named name may be in the zone group.
+func (n Need) Allows(name string) bool {
+	return slices.ContainsFunc(slices.Concat(n.Zones, n.Optional), func(w string) bool { return zoneMatch(w, name) })
+}
+
+// zoneMatch reports whether a zone named name is want, where "*" in want is any one label.
+func zoneMatch(want, name string) bool {
+	w, n := strings.Split(want, "."), strings.Split(name, ".")
+	if len(w) != len(n) {
+		return false
+	}
+	for i := range w {
+		if w[i] != "*" && w[i] != n[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func row(typ, sub, region, flavor string) (*Service, []string, error) {
 	var rows []*Service
 	for i := range table.Services {
 		s := &table.Services[i]
@@ -92,8 +162,8 @@ func fill(z, region string) (string, error) {
 				return c
 			}
 			err = fmt.Errorf("region %q has no Azure Backup geo-code in Microsoft's list", region)
-		default:
-			err = fmt.Errorf("zone %s has a part (%s) this tool doesn't fill in", z, p)
+		default: // {subzone}, {dnsPrefix}, {partitionId}: only known after deployment
+			return "*"
 		}
 		return p
 	})

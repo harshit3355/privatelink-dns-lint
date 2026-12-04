@@ -24,13 +24,19 @@ func (f Finding) String() string {
 	return s
 }
 
-// need is what one endpoint needs: the service row, the zones, and one host per zone.
+// need is what one endpoint needs, with one host per required zone and the extra names
+// recorded inside them.
 type need struct {
-	svc   *Service
-	zones []string
+	Need
 	hosts []host
+	extra []host
 	vnet  string
 	err   error
+}
+
+// provable is false when a required zone depends on a value only known after deployment.
+func (n need) provable() bool {
+	return !slices.ContainsFunc(n.Zones, func(z string) bool { return strings.Contains(z, "*") })
 }
 
 func needs(m *Model, e *Endpoint) need {
@@ -41,10 +47,13 @@ func needs(m *Model, e *Endpoint) need {
 	case len(e.Subresources) > 1:
 		return need{err: fmt.Errorf("more than one subresource (%s)", strings.Join(e.Subresources, ", "))}
 	}
-	svc, zones, err := Required(t.Type, e.Subresources[0], t.Region, t.Flavor)
-	n := need{svc: svc, zones: zones, vnet: m.VNetOf(e), err: err}
-	for _, z := range zones {
+	r, err := Required(t.Type, e.Subresources[0], t.Region, t.Flavor)
+	n := need{Need: r, vnet: m.VNetOf(e), err: err}
+	for _, z := range r.Zones {
 		n.hosts = append(n.hosts, hostFor(t, z))
+	}
+	for _, z := range r.Subnames {
+		n.extra = append(n.extra, hostFor(t, z))
 	}
 	return n
 }
@@ -72,7 +81,7 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 	}
 	var out []Finding
 	if !e.HasZoneGroup {
-		for i, z := range n.zones {
+		for i, z := range n.Zones {
 			zs := m.ZoneSeenBy(n.vnet, z)
 			if zs != nil && zs.hasRecord(n.hosts[i].label) {
 				continue // a hand-written A record in a linked zone does the job
@@ -99,20 +108,20 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 		names = append(names, z.Name)
 	}
 	for _, name := range names {
-		if !slices.Contains(n.zones, name) {
+		if !n.Allows(name) {
 			out = append(out, f("wrong-zone", "error", e.ZoneGroupLoc,
-				fmt.Sprintf("zone group uses %s, but %s (%s) names live under %s, so nothing is registered there", name, n.svc.Service, e.Subresources[0], strings.Join(n.zones, ", ")),
-				fmt.Sprintf("use %s instead of %s", strings.Join(missing(n.zones, names), ", "), name)))
+				fmt.Sprintf("zone group uses %s, but %s (%s) names live under %s, so nothing is registered there", name, n.Svc.Service, e.Subresources[0], strings.Join(n.Zones, ", ")),
+				fmt.Sprintf("use %s instead of %s", strings.Join(missing(n.Zones, names), ", "), name)))
 		}
 	}
 	wrong := len(out) > 0 // a wrong-zone finding already says which zone to use instead
-	for i, z := range n.zones {
-		if !slices.Contains(names, z) {
+	for i, z := range n.Zones {
+		if len(missing([]string{z}, names)) > 0 {
 			if wrong {
 				continue
 			}
 			sev := "error"
-			if len(missing(n.zones, names)) < len(n.zones) {
+			if len(missing(n.Zones, names)) < len(n.Zones) {
 				sev = "warning" // multi-zone services: only the endpoints the workload uses must resolve
 			}
 			out = append(out, f("missing-zone", sev, e.ZoneGroupLoc,
@@ -122,9 +131,10 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 		}
 		for _, id := range e.ZoneIDs {
 			zone := m.Zones[id]
-			if zone.Name != z {
+			if !zoneMatch(z, zone.Name) {
 				continue
 			}
+			z := zone.Name
 			other := m.ZoneSeenBy(n.vnet, z)
 			switch {
 			case zone.External:
@@ -149,7 +159,7 @@ func checkEndpoint(m *Model, e *Endpoint) []Finding {
 func missing(want, have []string) []string {
 	var out []string
 	for _, w := range want {
-		if !slices.Contains(have, w) {
+		if !slices.ContainsFunc(have, func(h string) bool { return zoneMatch(w, h) }) {
 			out = append(out, w)
 		}
 	}

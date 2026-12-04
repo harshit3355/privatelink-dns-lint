@@ -1053,7 +1053,8 @@ func buildARM(res []*armResource) *Model {
 	for _, r := range res {
 		switch {
 		case tableTypes[r.typ]:
-			t := &Target{Key: r.id, Type: r.typ, Name: last(r.name), Region: s(r.body["location"]), Loc: r.loc}
+			t := &Target{Key: r.id, Type: r.typ, Name: last(r.name), Region: s(r.body["location"]), Loc: r.loc,
+				Flavor: strings.ToLower(s(r.body["kind"]))} // Foundry / Cognitive Services account kind
 			if r.typ == "microsoft.cache/redisenterprise" {
 				switch sku := strings.ToLower(s(get(r.body, "sku", "name"))); {
 				case strings.HasPrefix(sku, "enterprise"):

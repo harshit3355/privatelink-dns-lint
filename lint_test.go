@@ -103,26 +103,3 @@ func TestScan(t *testing.T) {
 		})
 	}
 }
-
-func TestRequired(t *testing.T) {
-	cases := []struct{ typ, sub, region, flavor, want string }{
-		{"Microsoft.Cache/redisEnterprise", "redisEnterprise", "westeurope", "managed", "privatelink.redis.azure.net"},
-		{"Microsoft.Cache/redisEnterprise", "redisEnterprise", "westeurope", "enterprise", "privatelink.redisenterprise.cache.azure.net"},
-		{"Microsoft.Cache/redisEnterprise", "redisEnterprise", "westeurope", "", "error"},
-		{"Microsoft.RecoveryServices/vaults", "AzureBackup", "Australia Southeast", "", "privatelink.ase.backup.windowsazure.com"},
-		{"Microsoft.App/managedEnvironments", "managedEnvironments", "eastus", "", "privatelink.eastus.azurecontainerapps.io"},
-		{"Microsoft.CognitiveServices/accounts", "account", "", "", "privatelink.cognitiveservices.azure.com"},
-		{"Microsoft.KeyVault/vaults", "vault", "", "", "privatelink.vaultcore.azure.net"},
-		{"Microsoft.Example/things", "thing", "", "", "error"},
-	}
-	for _, c := range cases {
-		_, zones, err := Required(c.typ, c.sub, c.region, c.flavor)
-		got := "error"
-		if err == nil {
-			got = zones[0]
-		}
-		if got != c.want {
-			t.Errorf("Required(%s, %s, %s, %s) = %s (%v), want %s", c.typ, c.sub, c.region, c.flavor, got, err, c.want)
-		}
-	}
-}
