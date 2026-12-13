@@ -118,11 +118,11 @@ Agreement is expected, because the proof runs on the same model the checks read.
   - 1 was unclear.
 
   Each wrong one became a fixture and a fix.
-- **Round 2** had 30 new flagged endpoints, drawn after those fixes and stratified by rule. 24 were correct. Weighted by how often each rule fires, about 83% of flagged endpoints are real defects as written (the 95% interval on 30 items is roughly 63% to 90%). Of the 6 wrong:
+- **Round 2** had 30 new flagged endpoints, drawn after those fixes and stratified by rule. 24 were correct. Of the 6 wrong:
   - 5 came from reader bugs, now fixed with fixtures: two Bicep endpoints whose unknown names collided, a literal VNet ID, a record in another stack's zone, and Static Web Apps' alternative zones;
   - 1 is the consumer-VNet limit below.
 
-  Also, 8 of the 24 correct findings are in test fixtures or sample inputs for other tools rather than deployed infrastructure. The estimate was measured on the run before the round 2 fixes; the counts above are from after them.
+  Also, 8 of the 24 correct findings are in test fixtures or sample inputs for other tools rather than deployed infrastructure.
 
 **Against the honest baseline.** The baseline is the landing-zone `Deploy-Private-DNS-Zones` policy set, applied statically: for each endpoint, which zone would the policy put in its zone group?
 
