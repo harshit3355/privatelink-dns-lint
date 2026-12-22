@@ -4,6 +4,8 @@ Will this Azure private endpoint actually resolve privately? `privatelink-dns-li
 
 It needs no Azure account, no credentials and no network (Bicep registry modules aside, see the limits section). It is a research prototype: every number below comes from the fixtures and the frozen corpus in this repo, and its limits are listed at the end.
 
+Write-up on Medium: [151 of 623: Do Your Azure Private Endpoints Actually Resolve Privately?](https://medium.com/@harshitnagila555/151-of-623-do-your-azure-private-endpoints-actually-resolve-privately-7865b9bd0b51)
+
 ## Why
 
 A private endpoint only works if its name resolves to the private IP *from the VNet that uses it*. That depends on four things, none of which `terraform plan` checks:
